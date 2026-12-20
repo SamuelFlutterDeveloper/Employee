@@ -3,12 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../services/api_exception.dart';
 import '../../services/employee_api_service.dart';
 import '../../services/token_storage.dart';
-import '../employee_state.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 
-/// Handles Laravel Sanctum authentication lifecycle: startup token check,
-/// login, logout, health check, and session expiration.
+/// Handles management authentication lifecycle: startup token check,
+/// register (then redirect to sign in), login, logout, and session expiration.
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({
     required EmployeeApiService apiService,
@@ -17,7 +16,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         _tokenStorage = tokenStorage,
         super(const AuthState()) {
     on<AuthCheckRequested>(_onCheckRequested);
-    on<AuthHealthCheckRequested>(_onHealthCheck);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
@@ -33,7 +31,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(state.copyWith(status: AuthStatus.unknown, clearError: true));
-    add(const AuthHealthCheckRequested());
 
     String? savedToken;
     try {
@@ -62,6 +59,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           status: AuthStatus.authenticated,
           user: user,
           clearError: true,
+          clearSuccess: true,
         ),
       );
     } on ApiException catch (e) {
@@ -80,27 +78,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
-  Future<void> _onHealthCheck(
-    AuthHealthCheckRequested event,
-    Emitter<AuthState> emit,
-  ) async {
-    await _checkHealth(emit);
-  }
-
-  Future<void> _checkHealth(Emitter<AuthState> emit) async {
-    emit(state.copyWith(healthStatus: HealthStatus.checking));
-    try {
-      final ok = await _apiService.checkHealth();
-      emit(
-        state.copyWith(
-          healthStatus: ok ? HealthStatus.healthy : HealthStatus.unhealthy,
-        ),
-      );
-    } on ApiException {
-      emit(state.copyWith(healthStatus: HealthStatus.unhealthy));
-    }
-  }
-
   Future<void> _onLoginRequested(
     AuthLoginRequested event,
     Emitter<AuthState> emit,
@@ -109,6 +86,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       state.copyWith(
         isSubmitting: true,
         clearError: true,
+        clearSuccess: true,
       ),
     );
     try {
@@ -122,8 +100,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           status: AuthStatus.authenticated,
           user: session.user,
           isSubmitting: false,
-          healthStatus: HealthStatus.healthy,
           clearError: true,
+          clearSuccess: true,
+          clearRegisteredUsername: true,
         ),
       );
     } on ApiException catch (e) {
@@ -146,23 +125,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       state.copyWith(
         isSubmitting: true,
         clearError: true,
+        clearSuccess: true,
       ),
     );
     try {
-      final session = await _apiService.register(
-        name: event.name,
+      final result = await _apiService.register(
         username: event.username,
         email: event.email,
         password: event.password,
-        passwordConfirmation: event.passwordConfirmation,
       );
-      await _tokenStorage.writeToken(session.token);
       emit(
         state.copyWith(
-          status: AuthStatus.authenticated,
-          user: session.user,
+          status: AuthStatus.unauthenticated,
           isSubmitting: false,
-          healthStatus: HealthStatus.healthy,
+          successMessage: '${result.message}. Please sign in to continue.',
+          registeredUsername: result.user.username,
           clearError: true,
         ),
       );
@@ -182,7 +159,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthErrorCleared event,
     Emitter<AuthState> emit,
   ) {
-    emit(state.copyWith(clearError: true));
+    emit(
+      state.copyWith(
+        clearError: true,
+        clearSuccess: true,
+      ),
+    );
   }
 
   Future<void> _onLogoutRequested(
@@ -190,20 +172,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     emit(state.copyWith(isSubmitting: true, clearError: true));
-    try {
-      await _apiService.logout();
-    } on ApiException {
-      // Always remove the local token copy even if network logout fails.
-      _apiService.clearAccessToken();
-    } finally {
-      await _clearLocalSession();
-    }
+    await _apiService.logout();
+    await _clearLocalSession();
     emit(
       state.copyWith(
         status: AuthStatus.unauthenticated,
         clearUser: true,
         isSubmitting: false,
         clearError: true,
+        clearSuccess: true,
       ),
     );
   }
@@ -219,6 +196,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         clearUser: true,
         isSubmitting: false,
         errorMessage: event.message,
+        clearSuccess: true,
       ),
     );
   }

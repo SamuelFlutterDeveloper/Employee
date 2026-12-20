@@ -4,10 +4,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/auth/auth_bloc.dart';
 import '../bloc/auth/auth_event.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/theme_cubit.dart';
 import '../models/auth_user.dart';
 
-/// Modal bottom sheet showing the authenticated user's profile from
-/// `GET /api/auth/me` along with a sign-out action (`POST /api/auth/logout`).
+/// Modal bottom sheet showing the authenticated management profile from
+/// `GET /api/management/profile`, a System/Light/Dark theme switcher, and a
+/// local sign-out action.
 class UserProfileSheet extends StatelessWidget {
   const UserProfileSheet({
     super.key,
@@ -17,14 +19,16 @@ class UserProfileSheet extends StatelessWidget {
   final AuthUser user;
 
   static Future<void> show(BuildContext context, AuthUser user) {
+    final authBloc = context.read<AuthBloc>();
+    final themeCubit = context.read<ThemeCubit>();
+
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => BlocProvider.value(
-        value: context.read<AuthBloc>(),
+      builder: (_) => MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: authBloc),
+          BlocProvider<ThemeCubit>.value(value: themeCubit),
+        ],
         child: UserProfileSheet(user: user),
       ),
     );
@@ -32,6 +36,9 @@ class UserProfileSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final themeMode = context.watch<ThemeCubit>().state;
+
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -42,14 +49,14 @@ class UserProfileSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppTheme.cardBorder,
+                color: colors.cardBorder,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
             const SizedBox(height: 18),
             Container(
-              width: 64,
-              height: 64,
+              width: 66,
+              height: 66,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [AppTheme.primary, AppTheme.highlightAccent],
@@ -57,7 +64,7 @@ class UserProfileSheet extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.highlightAccent.withValues(alpha: 0.25),
+                    color: colors.highlightAccent.withValues(alpha: 0.25),
                     blurRadius: 14,
                     offset: const Offset(0, 6),
                   ),
@@ -75,38 +82,90 @@ class UserProfileSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              user.name,
-              style: const TextStyle(
+              user.displayName,
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '@${user.username}',
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.highlightAccent,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               user.email,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppTheme.textMuted,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: colors.textMuted,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: user.isActive
+                    ? colors.highlightBadgeBg
+                    : colors.inactiveBg,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                user.isActive ? 'Management · Active' : 'Management · Inactive',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: user.isActive
+                      ? colors.highlightText
+                      : colors.inactiveText,
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+
+            // Appearance selector (System / Light / Dark)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Appearance',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment<ThemeMode>(
+                    value: ThemeMode.system,
+                    label: Text('System'),
+                    icon: Icon(Icons.brightness_auto_rounded, size: 17),
+                  ),
+                  ButtonSegment<ThemeMode>(
+                    value: ThemeMode.light,
+                    label: Text('Light'),
+                    icon: Icon(Icons.light_mode_rounded, size: 17),
+                  ),
+                  ButtonSegment<ThemeMode>(
+                    value: ThemeMode.dark,
+                    label: Text('Dark'),
+                    icon: Icon(Icons.dark_mode_rounded, size: 17),
+                  ),
+                ],
+                selected: {themeMode},
+                onSelectionChanged: (selection) {
+                  context.read<ThemeCubit>().setThemeMode(selection.first);
+                },
+              ),
+            ),
+            const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.danger,
+                  foregroundColor: colors.danger,
                   side: BorderSide(
-                    color: AppTheme.danger.withValues(alpha: 0.4),
+                    color: colors.danger.withValues(alpha: 0.45),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),

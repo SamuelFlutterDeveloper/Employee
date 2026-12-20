@@ -10,12 +10,12 @@ sealed class EmployeeEvent extends Equatable {
   List<Object?> get props => const [];
 }
 
-/// Dispatched on startup to check API health and load the first page.
+/// Dispatched on startup to load the first page of employees.
 final class EmployeesStarted extends EmployeeEvent {
   const EmployeesStarted();
 }
 
-/// Dispatched to refresh API health and reload the first page.
+/// Dispatched to reload the first page of employees.
 final class EmployeesRefreshed extends EmployeeEvent {
   const EmployeesRefreshed({this.showLoader = false});
 
@@ -80,13 +80,8 @@ final class EmployeeUpdatedLocally extends EmployeeEvent {
 final class EmployeeDeletedLocally extends EmployeeEvent {
   const EmployeeDeletedLocally(this.employeeId);
 
-  final int employeeId;
+  final String employeeId;
 
   @override
   List<Object?> get props => [employeeId];
-}
-
-/// Dispatched to re-check `GET /api/health`.
-final class HealthCheckRequested extends EmployeeEvent {
-  const HealthCheckRequested();
 }

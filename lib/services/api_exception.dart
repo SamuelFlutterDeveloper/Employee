@@ -18,28 +18,52 @@ class ApiException implements Exception {
   bool get isRateLimited => statusCode == 429;
   bool get isServerMisconfigured => statusCode == 503;
 
-  /// Builds an [ApiException] from a parsed JSON error response body matching:
-  /// `{ "error": { "message": "...", "details": { ... } | null } }`.
+  /// Builds an [ApiException] from a parsed JSON error response body.
+  ///
+  /// Supports both:
+  /// - `{ "error": { "message": "...", "details": { ... } | null } }`
+  /// - `{ "success": false, "message": "...", "errors": { ... } }`
   factory ApiException.fromResponseBody({
     required int statusCode,
     Map<String, dynamic>? json,
   }) {
-    final errorObject = json?['error'];
     String message = defaultMessageForStatus(statusCode);
     final fieldErrors = <String, String>{};
 
+    final errorObject = json?['error'];
     if (errorObject is Map<String, dynamic>) {
       final rawMessage = errorObject['message'];
       if (rawMessage is String && rawMessage.trim().isNotEmpty) {
         message = rawMessage.trim();
       }
       final details = errorObject['details'];
-      if (details is Map<String, dynamic>) {
+      if (details is Map) {
         details.forEach((key, value) {
           if (value is String && value.trim().isNotEmpty) {
-            fieldErrors[key] = value.trim();
+            fieldErrors[key.toString()] = value.trim();
+          } else if (value is List && value.isNotEmpty) {
+            fieldErrors[key.toString()] = value.first.toString();
           } else if (value != null) {
-            fieldErrors[key] = value.toString();
+            fieldErrors[key.toString()] = value.toString();
+          }
+        });
+      }
+    } else if (json != null) {
+      final rawMessage = json['message'];
+      if (rawMessage is String && rawMessage.trim().isNotEmpty) {
+        message = rawMessage.trim();
+      } else if (errorObject is String && errorObject.trim().isNotEmpty) {
+        message = errorObject.trim();
+      }
+      final errors = json['errors'] ?? json['details'];
+      if (errors is Map) {
+        errors.forEach((key, value) {
+          if (value is String && value.trim().isNotEmpty) {
+            fieldErrors[key.toString()] = value.trim();
+          } else if (value is List && value.isNotEmpty) {
+            fieldErrors[key.toString()] = value.first.toString();
+          } else if (value != null) {
+            fieldErrors[key.toString()] = value.toString();
           }
         });
       }

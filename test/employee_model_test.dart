@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ApiConfig', () {
-    test('defaults to https://advancemedical.co.in/php-api', () {
+    test('defaults to https://dev.api.freshcatch.scashews.com', () {
       expect(
         ApiConfig.defaultBaseUrl,
-        'https://advancemedical.co.in/php-api',
+        'https://dev.api.freshcatch.scashews.com',
       );
     });
 
@@ -24,96 +24,105 @@ void main() {
     });
   });
 
-  group('Auth models', () {
-    test('parses login session envelope', () {
-      final session = AuthSession.fromJson({
-        'data': {
-          'token': '1|plain-text-token',
-          'user': {
-            'id': 1,
-            'name': 'Directory Admin',
-            'username': 'directory-admin',
-            'email': 'admin@example.com',
-          },
+  group('Management auth models', () {
+    test('parses register response envelope', () {
+      final result = RegisterResult.fromJson({
+        'success': true,
+        'message': 'Management account created successfully',
+        'management': {
+          'id': '6b274d9d4ad3b1cdd22401c7',
+          'username': 'interviewer',
+          'email': 'interviewer@example.com',
+          'isActive': true,
         },
       });
 
-      expect(session.token, '1|plain-text-token');
-      expect(session.user.name, 'Directory Admin');
-      expect(session.user.username, 'directory-admin');
-      expect(session.user.initials, 'DA');
+      expect(result.message, 'Management account created successfully');
+      expect(result.user.id, '6b274d9d4ad3b1cdd22401c7');
+      expect(result.user.username, 'interviewer');
+      expect(result.user.email, 'interviewer@example.com');
+      expect(result.user.isActive, isTrue);
+      expect(result.user.initials, 'IN');
+    });
+
+    test('parses login response envelope with top-level token', () {
+      final session = AuthSession.fromJson({
+        'success': true,
+        'message': 'Management login successful',
+        'token': 'jwt.token.here',
+        'management': {
+          'id': '6b274d9d4ad3b1cdd22401c7',
+          'username': 'interviewer',
+          'email': 'interviewer@example.com',
+        },
+      });
+
+      expect(session.token, 'jwt.token.here');
+      expect(session.user.username, 'interviewer');
+      expect(session.user.displayName, 'interviewer');
+      expect(session.user.isActive, isTrue);
     });
   });
 
   group('Employee model', () {
-    test('parses API JSON including derived fields', () {
+    test('parses string ID, ISO date, and derived flags from API JSON', () {
       final employee = Employee.fromJson({
-        'id': 1,
+        'id': '6b274686355afd8916deeae4',
         'name': 'Ava Patel',
         'email': 'ava.patel@example.com',
         'position': 'Engineering Manager',
         'department': 'Engineering',
-        'employment_date': '2018-03-12',
+        'employment_date': '2018-03-12T00:00:00.000Z',
         'status': 'active',
         'years_of_service': 8,
         'highlight_eligible': true,
+        'active_and_experienced': true,
       });
 
-      expect(employee.id, 1);
+      expect(employee.id, '6b274686355afd8916deeae4');
       expect(employee.name, 'Ava Patel');
       expect(employee.initials, 'AP');
+      expect(employee.employmentDate, '2018-03-12');
       expect(employee.isActive, isTrue);
       expect(employee.yearsOfService, 8);
       expect(employee.highlightEligible, isTrue);
+      expect(employee.activeAndExperienced, isTrue);
       expect(employee.shouldHighlight, isTrue);
       expect(employee.tenureLabel, '8 yrs');
     });
 
-    test('computes fallback highlight rule strictly (> 5 years and active)', () {
-      final activeFive = Employee.fromJson({
-        'id': 2,
-        'name': 'Noah Kim',
-        'email': 'noah@example.com',
-        'position': 'Engineer',
-        'department': 'Engineering',
-        'employment_date': '2021-01-01',
-        'status': 'active',
-        'years_of_service': 5,
+    test('parses { success, count, employees } list envelope', () {
+      final response = EmployeeListResponse.fromJson({
+        'success': true,
+        'count': 1,
+        'employees': [
+          {
+            'id': '6b274686355afd8916deeae4',
+            'name': 'Ava Patel',
+            'email': 'ava.patel@example.com',
+            'position': 'Engineering Manager',
+            'department': 'Engineering',
+            'employment_date': '2018-03-12T00:00:00.000Z',
+            'status': 'active',
+            'years_of_service': 8,
+            'highlight_eligible': true,
+            'active_and_experienced': true,
+          },
+        ],
       });
-      expect(activeFive.shouldHighlight, isFalse);
 
-      final inactiveEight = Employee.fromJson({
-        'id': 3,
-        'name': 'Maya Lin',
-        'email': 'maya@example.com',
-        'position': 'Lead',
-        'department': 'Product',
-        'employment_date': '2017-01-01',
-        'status': 'inactive',
-        'years_of_service': 8,
-      });
-      expect(inactiveEight.shouldHighlight, isFalse);
-
-      final activeSix = Employee.fromJson({
-        'id': 4,
-        'name': 'Sam Lee',
-        'email': 'sam@example.com',
-        'position': 'Engineer',
-        'department': 'Engineering',
-        'employment_date': '2020-01-10',
-        'status': 'active',
-        'years_of_service': 6,
-      });
-      expect(activeSix.shouldHighlight, isTrue);
+      expect(response.meta.total, 1);
+      expect(response.employees, hasLength(1));
+      expect(response.employees.first.id, '6b274686355afd8916deeae4');
     });
 
-    test('create payload excludes derived fields', () {
+    test('request payload normalizes date and excludes derived fields', () {
       const payload = EmployeePayload(
         name: ' Sam Lee ',
         email: ' sam.lee@example.com ',
         position: 'Engineer',
         department: 'Engineering',
-        employmentDate: '2020-01-10',
+        employmentDate: '2020-01-10T00:00:00.000Z',
         status: EmployeeStatus.active,
       );
 
@@ -129,31 +138,7 @@ void main() {
       expect(json.containsKey('id'), isFalse);
       expect(json.containsKey('years_of_service'), isFalse);
       expect(json.containsKey('highlight_eligible'), isFalse);
-    });
-
-    test('patch payload includes only changed fields', () {
-      final original = Employee.fromJson({
-        'id': 1,
-        'name': 'Ava Patel',
-        'email': 'ava.patel@example.com',
-        'position': 'Engineering Manager',
-        'department': 'Engineering',
-        'employment_date': '2018-03-12',
-        'status': 'active',
-        'years_of_service': 8,
-        'highlight_eligible': true,
-      });
-
-      const payload = EmployeePayload(
-        name: 'Ava Patel',
-        email: 'ava.patel@example.com',
-        position: 'Engineering Manager',
-        department: 'Engineering',
-        employmentDate: '2018-03-12',
-        status: EmployeeStatus.inactive,
-      );
-
-      expect(payload.toPatchJson(original), {'status': 'inactive'});
+      expect(json.containsKey('active_and_experienced'), isFalse);
     });
   });
 }

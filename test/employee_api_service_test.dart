@@ -51,30 +51,47 @@ Dio _buildDio(
 }
 
 void main() {
-  const testConfig = ApiConfig(baseUrl: 'http://localhost:8000');
+  const testConfig = ApiConfig(baseUrl: 'https://dev.api.freshcatch.scashews.com');
+  const sampleId = '6b274686355afd8916deeae4';
+  const mgmtId = '6b274d9d4ad3b1cdd22401c7';
 
-  test('register sends confirmation field, stores token, and logs payload',
+  Map<String, dynamic> sampleEmployeeJson({
+    String status = 'active',
+    bool highlight = true,
+  }) {
+    return {
+      'id': sampleId,
+      'name': 'Ava Patel',
+      'email': 'ava.patel@example.com',
+      'position': 'Engineering Manager',
+      'department': 'Engineering',
+      'employment_date': '2018-03-12T00:00:00.000Z',
+      'status': status,
+      'years_of_service': 8,
+      'highlight_eligible': highlight,
+      'active_and_experienced': highlight,
+    };
+  }
+
+  test('register calls /api/management/register without Bearer token',
       () async {
-    final logs = <String>[];
     final dio = _buildDio(testConfig, (options) async {
       expect(options.method, 'POST');
-      expect(options.path, '/api/auth/register');
+      expect(options.path, '/api/management/register');
+      expect(options.headers.containsKey('Authorization'), isFalse);
       expect(options.data, {
-        'name': 'Ava Patel',
-        'username': 'ava-patel',
-        'email': 'ava@example.com',
-        'password': 'super-secret-password',
-        'password_confirmation': 'super-secret-password',
+        'username': 'interviewer',
+        'email': 'interviewer@example.com',
+        'password': 'Interview@123',
       });
       return _jsonResponse({
-        'data': {
-          'token': '2|register-token',
-          'user': {
-            'id': 2,
-            'name': 'Ava Patel',
-            'username': 'ava-patel',
-            'email': 'ava@example.com',
-          },
+        'success': true,
+        'message': 'Management account created successfully',
+        'management': {
+          'id': mgmtId,
+          'username': 'interviewer',
+          'email': 'interviewer@example.com',
+          'isActive': true,
         },
       }, 201);
     });
@@ -82,177 +99,39 @@ void main() {
     final service = EmployeeApiService(
       config: testConfig,
       dio: dio,
-      enableLogging: true,
-      logWriter: logs.add,
-    );
-
-    final session = await service.register(
-      name: ' Ava Patel ',
-      username: ' ava-patel ',
-      email: ' ava@example.com ',
-      password: 'super-secret-password',
-      passwordConfirmation: 'super-secret-password',
-    );
-
-    expect(session.token, '2|register-token');
-    expect(session.user.username, 'ava-patel');
-    expect(service.accessToken, '2|register-token');
-    expect(
-      logs.any((l) => l.contains('"password": "super-secret-password"')),
-      isTrue,
-    );
-    expect(
-      logs.any(
-        (l) => l.contains('"password_confirmation": "super-secret-password"'),
-      ),
-      isTrue,
-    );
-  });
-
-  test('login stores token, returns session, and logs payload',
-      () async {
-    final logs = <String>[];
-    final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'POST');
-      expect(options.path, '/api/auth/login');
-      expect(options.data, {
-        'username': 'directory-admin',
-        'password': 'super-secret-password',
-      });
-      return _jsonResponse({
-        'data': {
-          'token': '1|sanctum-token',
-          'user': {
-            'id': 1,
-            'name': 'Directory Admin',
-            'username': 'directory-admin',
-            'email': 'admin@example.com',
-          },
-        },
-      }, 200);
-    });
-
-    final service = EmployeeApiService(
-      config: testConfig,
-      dio: dio,
-      enableLogging: true,
-      logWriter: logs.add,
-    );
-
-    final session = await service.login(
-      username: 'directory-admin',
-      password: 'super-secret-password',
-    );
-    expect(session.token, '1|sanctum-token');
-    expect(service.accessToken, '1|sanctum-token');
-    expect(
-      logs.any((l) => l.contains('"password": "super-secret-password"')),
-      isTrue,
-    );
-  });
-
-  test('getCurrentUser calls /api/auth/me with Bearer token', () async {
-    final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'GET');
-      expect(options.path, '/api/auth/me');
-      expect(options.headers['Authorization'], 'Bearer 1|sanctum-token');
-      return _jsonResponse({
-        'data': {
-          'id': 1,
-          'name': 'Directory Admin',
-          'username': 'directory-admin',
-          'email': 'admin@example.com',
-        },
-      }, 200);
-    });
-
-    final service = EmployeeApiService(
-      config: testConfig,
-      dio: dio,
-      initialToken: '1|sanctum-token',
       enableLogging: false,
     );
-    final user = await service.getCurrentUser();
-    expect(user.username, 'directory-admin');
-  });
 
-  test('logout calls POST /api/auth/logout and clears token', () async {
-    final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'POST');
-      expect(options.path, '/api/auth/logout');
-      expect(options.headers['Authorization'], 'Bearer 1|sanctum-token');
-      return _jsonResponse({'message': 'Logged out successfully.'}, 200);
-    });
-
-    final service = EmployeeApiService(
-      config: testConfig,
-      dio: dio,
-      initialToken: '1|sanctum-token',
-      enableLogging: false,
+    final result = await service.register(
+      username: 'interviewer',
+      email: 'interviewer@example.com',
+      password: 'Interview@123',
     );
-    await service.logout();
+
+    expect(result.user.id, mgmtId);
+    expect(result.user.username, 'interviewer');
+    expect(result.message, 'Management account created successfully');
     expect(service.hasToken, isFalse);
   });
 
-  test('checkHealth calls public /api/health without Authorization header',
+  test('login calls /api/management/login without Bearer and stores JWT token',
       () async {
-    final logs = <String>[];
     final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'GET');
-      expect(options.path, '/api/health');
+      expect(options.method, 'POST');
+      expect(options.path, '/api/management/login');
       expect(options.headers.containsKey('Authorization'), isFalse);
-      return _jsonResponse({'status': 'ok'}, 200);
-    });
-
-    final service = EmployeeApiService(
-      config: testConfig,
-      dio: dio,
-      enableLogging: true,
-      logWriter: logs.add,
-    );
-
-    expect(await service.checkHealth(), isTrue);
-    expect(
-      logs.any((l) => l.contains('API REQUEST') && l.contains('/api/health')),
-      isTrue,
-    );
-    expect(
-      logs.any((l) => l.contains('API RESPONSE') && l.contains('"status": "ok"')),
-      isTrue,
-    );
-  });
-
-  test('getEmployees sends Bearer token, query params, and logs full details',
-      () async {
-    final logs = <String>[];
-    final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'GET');
-      expect(options.headers['Authorization'], 'Bearer test-token-123');
-      expect(options.queryParameters, {
-        'page': 1,
-        'page_size': 10,
-        'q': 'engineer',
-        'status': 'active',
+      expect(options.data, {
+        'username': 'interviewer',
+        'password': 'Interview@123',
       });
       return _jsonResponse({
-        'data': [
-          {
-            'id': 1,
-            'name': 'Ava Patel',
-            'email': 'ava.patel@example.com',
-            'position': 'Engineering Manager',
-            'department': 'Engineering',
-            'employment_date': '2018-03-12',
-            'status': 'active',
-            'years_of_service': 8,
-            'highlight_eligible': true,
-          },
-        ],
-        'meta': {
-          'page': 1,
-          'page_size': 10,
-          'total': 1,
-          'total_pages': 1,
+        'success': true,
+        'message': 'Management login successful',
+        'token': 'jwt-access-token',
+        'management': {
+          'id': mgmtId,
+          'username': 'interviewer',
+          'email': 'interviewer@example.com',
         },
       }, 200);
     });
@@ -260,178 +139,193 @@ void main() {
     final service = EmployeeApiService(
       config: testConfig,
       dio: dio,
-      initialToken: 'test-token-123',
-      enableLogging: true,
-      logWriter: logs.add,
-    );
-    final result = await service.getEmployees(
-      page: 1,
-      pageSize: 10,
-      query: 'engineer',
-      status: EmployeeStatus.active,
+      enableLogging: false,
     );
 
-    expect(result.employees, hasLength(1));
-    expect(result.employees.first.highlightEligible, isTrue);
-    expect(result.meta.total, 1);
-    expect(logs.any((l) => l.contains('Bearer test-token-123')), isTrue);
-    expect(logs.any((l) => l.contains('Ava Patel')), isTrue);
+    final session = await service.login(
+      username: 'interviewer',
+      password: 'Interview@123',
+    );
+    expect(session.token, 'jwt-access-token');
+    expect(session.user.username, 'interviewer');
+    expect(service.accessToken, 'jwt-access-token');
   });
 
-  test('createEmployee posts JSON without derived fields and logs payload',
+  test('getCurrentUser calls /api/management/profile with Bearer token',
+      () async {
+    final dio = _buildDio(testConfig, (options) async {
+      expect(options.method, 'GET');
+      expect(options.path, '/api/management/profile');
+      expect(options.headers['Authorization'], 'Bearer jwt-access-token');
+      return _jsonResponse({
+        'success': true,
+        'management': {
+          'id': mgmtId,
+          'username': 'interviewer',
+          'email': 'interviewer@example.com',
+        },
+      }, 200);
+    });
+
+    final service = EmployeeApiService(
+      config: testConfig,
+      dio: dio,
+      initialToken: 'jwt-access-token',
+      enableLogging: false,
+    );
+
+    final user = await service.getCurrentUser();
+    expect(user.id, mgmtId);
+    expect(user.username, 'interviewer');
+    expect(user.email, 'interviewer@example.com');
+  });
+
+  test('getEmployees parses { success, count, employees } with Bearer token',
       () async {
     final logs = <String>[];
     final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'POST');
-      expect(options.headers['Authorization'], 'Bearer test-token-123');
-      final body = options.data as Map<String, dynamic>;
-      expect(body.containsKey('years_of_service'), isFalse);
-      expect(body.containsKey('highlight_eligible'), isFalse);
-      expect(body['name'], 'Sam Lee');
-
+      expect(options.method, 'GET');
+      expect(options.path, '/api/employees');
+      expect(options.headers['Authorization'], 'Bearer jwt-access-token');
       return _jsonResponse({
-        'data': {
-          'id': 5,
-          'name': 'Sam Lee',
-          'email': 'sam.lee@example.com',
-          'position': 'Engineer',
-          'department': 'Engineering',
-          'employment_date': '2020-01-10',
-          'status': 'active',
-          'years_of_service': 6,
-          'highlight_eligible': true,
-        },
+        'success': true,
+        'count': 1,
+        'employees': [sampleEmployeeJson()],
+      }, 200);
+    });
+
+    final service = EmployeeApiService(
+      config: testConfig,
+      dio: dio,
+      initialToken: 'jwt-access-token',
+      enableLogging: true,
+      logWriter: logs.add,
+    );
+    final result = await service.getEmployees();
+
+    expect(result.employees, hasLength(1));
+    expect(result.employees.first.id, sampleId);
+    expect(result.employees.first.employmentDate, '2018-03-12');
+    expect(result.employees.first.highlightEligible, isTrue);
+    expect(result.meta.total, 1);
+    expect(logs.any((l) => l.contains('Bearer jwt-access-token')), isTrue);
+  });
+
+  test('createEmployee posts JSON with Bearer token and parses employee',
+      () async {
+    final dio = _buildDio(testConfig, (options) async {
+      expect(options.method, 'POST');
+      expect(options.path, '/api/employees');
+      expect(options.headers['Authorization'], 'Bearer jwt-access-token');
+      return _jsonResponse({
+        'success': true,
+        'message': 'Employee created successfully',
+        'employee': sampleEmployeeJson(),
       }, 201);
     });
 
     final service = EmployeeApiService(
       config: testConfig,
       dio: dio,
-      initialToken: 'test-token-123',
-      enableLogging: true,
-      logWriter: logs.add,
+      initialToken: 'jwt-access-token',
+      enableLogging: false,
     );
     final created = await service.createEmployee(
       const EmployeePayload(
-        name: 'Sam Lee',
-        email: 'sam.lee@example.com',
-        position: 'Engineer',
+        name: 'Ava Patel',
+        email: 'ava.patel@example.com',
+        position: 'Engineering Manager',
         department: 'Engineering',
-        employmentDate: '2020-01-10',
+        employmentDate: '2018-03-12',
         status: EmployeeStatus.active,
       ),
     );
-    expect(created.id, 5);
-    expect(created.highlightEligible, isTrue);
-    expect(
-      logs.any((l) => l.contains('Payload') && l.contains('Sam Lee')),
-      isTrue,
-    );
+    expect(created.id, sampleId);
+    expect(created.activeAndExperienced, isTrue);
   });
 
-  test('updateEmployee sends PATCH and parses updated derived fields',
-      () async {
+  test('updateEmployee sends PUT with Bearer token', () async {
     final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'PATCH');
-      expect(options.path, '/api/employees/5');
-      expect(options.data, {'status': 'inactive'});
+      expect(options.method, 'PUT');
+      expect(options.path, '/api/employees/$sampleId');
+      expect(options.headers['Authorization'], 'Bearer jwt-access-token');
       return _jsonResponse({
-        'data': {
-          'id': 5,
-          'name': 'Sam Lee',
-          'email': 'sam.lee@example.com',
-          'position': 'Engineer',
-          'department': 'Engineering',
-          'employment_date': '2020-01-10',
-          'status': 'inactive',
-          'years_of_service': 6,
-          'highlight_eligible': false,
-        },
+        'success': true,
+        'message': 'Employee updated successfully',
+        'employee': sampleEmployeeJson(status: 'inactive', highlight: false),
       }, 200);
     });
 
     final service = EmployeeApiService(
       config: testConfig,
       dio: dio,
-      initialToken: 'test-token-123',
+      initialToken: 'jwt-access-token',
       enableLogging: false,
     );
-    final updated = await service.updateEmployee(5, {'status': 'inactive'});
-    expect(updated.status, EmployeeStatus.inactive);
-    expect(updated.highlightEligible, isFalse);
-  });
-
-  test('deleteEmployee accepts 204 No Content', () async {
-    final dio = _buildDio(testConfig, (options) async {
-      expect(options.method, 'DELETE');
-      expect(options.path, '/api/employees/5');
-      return ResponseBody.fromString('', 204);
-    });
-
-    final service = EmployeeApiService(
-      config: testConfig,
-      dio: dio,
-      initialToken: 'test-token-123',
-      enableLogging: false,
-    );
-    await expectLater(service.deleteEmployee(5), completes);
-  });
-
-  test('parses 422 validation errors and 429 rate limits', () async {
-    final dio = _buildDio(testConfig, (options) async {
-      if (options.path == '/api/auth/login') {
-        return _jsonResponse({
-          'error': {
-            'message': 'Too many login attempts.',
-            'details': null,
-          },
-        }, 429);
-      }
-      return _jsonResponse({
-        'error': {
-          'message': 'The employee data is invalid.',
-          'details': {
-            'email': 'The email field must be a valid email address.',
-          },
-        },
-      }, 422);
-    });
-
-    final service = EmployeeApiService(
-      config: testConfig,
-      dio: dio,
-      initialToken: 'test-token-123',
-      enableLogging: false,
-    );
-
-    await expectLater(
-      service.login(username: 'directory-admin', password: 'wrong'),
-      throwsA(
-        isA<ApiException>()
-            .having((e) => e.isRateLimited, 'isRateLimited', isTrue)
-            .having((e) => e.statusCode, 'statusCode', 429),
+    final updated = await service.updateEmployee(
+      sampleId,
+      const EmployeePayload(
+        name: 'Ava Patel',
+        email: 'ava.patel@example.com',
+        position: 'Engineering Manager',
+        department: 'Engineering',
+        employmentDate: '2018-03-12',
+        status: EmployeeStatus.inactive,
       ),
     );
+    expect(updated.status, EmployeeStatus.inactive);
+    expect(updated.shouldHighlight, isFalse);
+  });
 
+  test('deleteEmployee sends DELETE with Bearer token', () async {
+    final dio = _buildDio(testConfig, (options) async {
+      expect(options.method, 'DELETE');
+      expect(options.path, '/api/employees/$sampleId');
+      expect(options.headers['Authorization'], 'Bearer jwt-access-token');
+      return _jsonResponse({
+        'success': true,
+        'message': 'Employee deleted successfully',
+      }, 200);
+    });
+
+    final service = EmployeeApiService(
+      config: testConfig,
+      dio: dio,
+      initialToken: 'jwt-access-token',
+      enableLogging: false,
+    );
+    await expectLater(service.deleteEmployee(sampleId), completes);
+  });
+
+  test('parses { success: false, message } error format', () async {
+    final dio = _buildDio(testConfig, (options) async {
+      return _jsonResponse({
+        'success': false,
+        'message': 'Email already exists.',
+      }, 409);
+    });
+
+    final service = EmployeeApiService(
+      config: testConfig,
+      dio: dio,
+      initialToken: 'jwt-access-token',
+      enableLogging: false,
+    );
     await expectLater(
       service.createEmployee(
         const EmployeePayload(
-          name: 'Bad User',
-          email: 'not-an-email',
-          position: 'Dev',
-          department: 'Eng',
-          employmentDate: '2020-01-01',
+          name: 'Ava Patel',
+          email: 'ava.patel@example.com',
+          position: 'Engineering Manager',
+          department: 'Engineering',
+          employmentDate: '2018-03-12',
           status: EmployeeStatus.active,
         ),
       ),
       throwsA(
         isA<ApiException>()
-            .having((e) => e.statusCode, 'statusCode', 422)
-            .having(
-              (e) => e.fieldErrors['email'],
-              'email error',
-              'The email field must be a valid email address.',
-            ),
+            .having((e) => e.isConflict, 'isConflict', isTrue)
+            .having((e) => e.message, 'message', 'Email already exists.'),
       ),
     );
   });

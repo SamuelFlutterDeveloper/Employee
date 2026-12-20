@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../bloc/auth/auth_bloc.dart';
 import '../bloc/auth/auth_event.dart';
+import '../bloc/employee_bloc.dart';
+import '../bloc/employee_event.dart';
 import '../core/theme/app_theme.dart';
 import '../models/employee.dart';
 import '../services/api_exception.dart';
@@ -94,12 +96,26 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
     final parsed = DateTime.tryParse(_dateController.text.trim());
     final initial = (parsed != null && !parsed.isAfter(today)) ? parsed : today;
 
+    final colors = context.appColors;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       firstDate: DateTime(1950, 1, 1),
       lastDate: today,
       helpText: 'Select employment date',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+                  primary: colors.highlightAccent,
+                  onPrimary: Colors.white,
+                  surface: colors.surface,
+                  onSurface: colors.textPrimary,
+                ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       setState(() {
@@ -176,15 +192,37 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
     setState(() => _isSubmitting = true);
     try {
       final apiService = context.read<EmployeeApiService>();
-      final Employee saved;
+      final bloc = context.read<EmployeeBloc>();
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
       if (widget.isEditing) {
-        final patch = payload.toPatchJson(widget.employee!);
-        saved = await apiService.updateEmployee(widget.employee!.id, patch);
+        final updated =
+            await apiService.updateEmployee(widget.employee!.id, payload);
+        if (!mounted) return;
+        bloc.add(EmployeeUpdatedLocally(updated));
+        navigator.popUntil((route) => route.isFirst);
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('${updated.name} was updated.'),
+              backgroundColor: AppTheme.highlightAccent,
+            ),
+          );
       } else {
-        saved = await apiService.createEmployee(payload);
+        final created = await apiService.createEmployee(payload);
+        if (!mounted) return;
+        bloc.add(const EmployeesRefreshed());
+        navigator.popUntil((route) => route.isFirst);
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('${created.name} added to the directory.'),
+              backgroundColor: AppTheme.highlightAccent,
+            ),
+          );
       }
-      if (!mounted) return;
-      Navigator.of(context).pop(saved);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.isUnauthorized) {
@@ -207,6 +245,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final isEditing = widget.isEditing;
 
     return Scaffold(
@@ -222,28 +261,28 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.dangerBg,
+                  color: colors.dangerBg,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: AppTheme.danger.withValues(alpha: 0.4),
+                    color: colors.danger.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
-                      color: AppTheme.danger,
+                      color: colors.danger,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         _formBannerError!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: AppTheme.danger,
+                          color: colors.danger,
                         ),
                       ),
                     ),
@@ -258,12 +297,12 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       'Employee Information',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -332,16 +371,16 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _dateController,
-                      keyboardType: TextInputType.datetime,
-                      onChanged: (_) => _clearServerError('employment_date'),
+                      readOnly: true,
+                      onTap: _isSubmitting ? null : _pickDate,
                       decoration: InputDecoration(
                         labelText: 'Employment Date *',
-                        hintText: 'YYYY-MM-DD',
-                        helperText: 'Cannot be in the future',
+                        hintText: 'Tap to pick date (YYYY-MM-DD)',
+                        helperText: 'Tap field to select from calendar',
                         prefixIcon: const Icon(Icons.calendar_today_rounded),
                         suffixIcon: IconButton(
-                          tooltip: 'Pick date',
-                          onPressed: _pickDate,
+                          tooltip: 'Open calendar',
+                          onPressed: _isSubmitting ? null : _pickDate,
                           icon: const Icon(Icons.date_range_rounded),
                         ),
                         errorText: _serverFieldErrors['employment_date'],
@@ -349,12 +388,12 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                       validator: _validateDate,
                     ),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Status *',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -381,45 +420,14 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                       const SizedBox(height: 6),
                       Text(
                         _serverFieldErrors['status']!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.danger,
+                          color: colors.danger,
                         ),
                       ),
                     ],
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.highlightBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppTheme.highlightBorder.withValues(alpha: 0.5),
-                ),
-              ),
-              child: const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    color: AppTheme.highlightAccent,
-                    size: 18,
-                  ),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Years of service and green highlight eligibility are calculated automatically by the server from the employment date and status.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppTheme.highlightText,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
             const SizedBox(height: 20),

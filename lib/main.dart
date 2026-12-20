@@ -8,6 +8,7 @@ import 'bloc/employee_bloc.dart';
 import 'bloc/employee_event.dart';
 import 'core/config/api_config.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_cubit.dart';
 import 'screens/employee_list_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
@@ -67,17 +68,28 @@ class _EmployeeManagementAppState extends State<EmployeeManagementApp> {
 
   @override
   Widget build(BuildContext context) {
-    return RepositoryProvider<EmployeeApiService>.value(
-      value: _apiService,
-      child: BlocProvider<AuthBloc>(
-        create: (_) =>
-            AuthBloc(apiService: _apiService, tokenStorage: _tokenStorage)
-              ..add(const AuthCheckRequested()),
-        child: MaterialApp(
-          title: 'Employee Directory',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
-          home: _AuthGate(splashDuration: widget.splashDuration),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+        BlocProvider<AuthBloc>(
+          create: (_) =>
+              AuthBloc(apiService: _apiService, tokenStorage: _tokenStorage)
+                ..add(const AuthCheckRequested()),
+        ),
+      ],
+      child: RepositoryProvider<EmployeeApiService>.value(
+        value: _apiService,
+        child: BlocBuilder<ThemeCubit, ThemeMode>(
+          builder: (context, themeMode) {
+            return MaterialApp(
+              title: 'Employee Directory',
+              debugShowCheckedModeBanner: false,
+              themeMode: themeMode,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              home: _AuthGate(splashDuration: widget.splashDuration),
+            );
+          },
         ),
       ),
     );

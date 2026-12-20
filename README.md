@@ -5,7 +5,7 @@ A Flutter mobile frontend integrated with the **Laravel 13 Sanctum Employee Mana
 See [`SPEC.md`](./SPEC.md) for the full specification and architecture.
 
 ## Features
-- **Authentication**: Animated launch splash screen checking saved sessions (`GET /api/auth/me`), **Sign-In** (`POST /api/auth/login`), **Create Account** (`POST /api/auth/register`), secure token storage (`flutter_secure_storage`), profile sheet with **Log Out** (`POST /api/auth/logout`), and automatic `401` session-expiry handling.
+- **Management Auth**: Animated launch splash screen checking saved sessions (`GET /api/management/profile`), **Sign In** (`POST /api/management/login`), **Create Account** (`POST /api/management/register` → returns to Sign In with pre-filled username), secure JWT storage (`flutter_secure_storage`), profile sheet with **Log Out**, and automatic `401` session-expiry handling.
 - **Green Highlight Rule**: Active employees with **more than 5 completed years** (`highlight_eligible: true`) are highlighted in emerald green on both the directory cards and profile screen.
 - **Search, Filter & Pagination**: Debounced search (`q`), status filters (`Active` / `Inactive`), quick `5+ yrs` highlight chip, pull-to-refresh, and pagination.
 - **Full CRUD**: View profile & live refresh, create (`POST`), partial edit (`PATCH`), one-tap Activate/Deactivate toggle, and delete with confirmation (`DELETE`).
@@ -27,17 +27,13 @@ flutter pub get
 ```
 
 ### 3. Run the app
-- **Default server (`https://advancemedical.co.in/php-api`):**
+- **Default server (`https://dev.api.freshcatch.scashews.com`):**
   ```bash
   flutter run
   ```
-- **Local Laravel server (Android Emulator):**
+- **Custom server:**
   ```bash
-  flutter run --dart-define=EMPLOYEE_API_BASE_URL=http://10.0.2.2:8000
-  ```
-- **Local Laravel server (Desktop / iOS Simulator / Web):**
-  ```bash
-  flutter run --dart-define=EMPLOYEE_API_BASE_URL=http://localhost:8000
+  flutter run --dart-define=EMPLOYEE_API_BASE_URL=https://your-domain.example
   ```
 
 ## Verification

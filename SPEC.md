@@ -1,76 +1,47 @@
-# Employee Management Mobile App — Specification
+# Employee Management CRM App — Specification
 
 ## 1. Overview
-This Flutter mobile application integrates with the **Laravel 13 Sanctum Employee Management API** using **Dio** (with full debug logging), **BLoC (`flutter_bloc`)**, and **`flutter_secure_storage`**.
+This Flutter mobile application is a **Management CRM** for employees, built with **Dio** (with full debug logging), **BLoC (`flutter_bloc`)**, **`flutter_secure_storage`**, and an animated launch **SplashScreen**.
 
 **Core Assessment Requirement:**
 > Display all employees. Employees who are **active** and have completed **more than 5 years** with the organization must be highlighted in **green**.
 
 ## 2. Backend API Contract
-Default base URL: `https://advancemedical.co.in/php-api` (override via `--dart-define=EMPLOYEE_API_BASE_URL=...`; on Android emulator for a local server use `http://10.0.2.2:8000`).
+Default base URL: `https://dev.api.freshcatch.scashews.com` (override via `--dart-define=EMPLOYEE_API_BASE_URL=...`).
 
-| Purpose | Method | Endpoint | Auth | Success |
+| Purpose | Method | Endpoint | Auth | Response Envelope |
 |---|---|---|---|---|
-| Health check | `GET` | `/api/health` | No | `200 OK` |
-| Register | `POST` | `/api/auth/register` | No | `201 Created` |
-| Login | `POST` | `/api/auth/login` | No | `200 OK` |
-| Current user | `GET` | `/api/auth/me` | Bearer | `200 OK` |
-| Logout | `POST` | `/api/auth/logout` | Bearer | `200 OK` |
-| List employees | `GET` | `/api/employees` | Bearer | `200 OK` |
-| Get employee | `GET` | `/api/employees/{id}` | Bearer | `200 OK` |
-| Create employee | `POST` | `/api/employees` | Bearer | `201 Created` |
-| Update employee | `PATCH` | `/api/employees/{id}` | Bearer | `200 OK` |
-| Delete employee | `DELETE` | `/api/employees/{id}` | Bearer | `204 No Content` |
+| Register management | `POST` | `/api/management/register` | No | `{ "success", "message", "management": { id, username, email, isActive } }` |
+| Login management | `POST` | `/api/management/login` | No | `{ "success", "message", "token", "management": { id, username, email } }` |
+| Get management profile | `GET` | `/api/management/profile` | Bearer | `{ "success", "management": { id, username, email } }` |
+| List employees | `GET` | `/api/employees` | Bearer | `{ "success", "count", "employees": [...] }` |
+| Get employee | `GET` | `/api/employees/{id}` | Bearer | `{ "success", "employee": { ... } }` |
+| Create employee | `POST` | `/api/employees` | Bearer | `{ "success", "message", "employee": { ... } }` |
+| Update employee | `PUT` | `/api/employees/{id}` | Bearer | `{ "success", "message", "employee": { ... } }` |
+| Delete employee | `DELETE` | `/api/employees/{id}` | Bearer | `200` / `204` |
 
-## 3. Authentication Lifecycle (`AuthBloc`)
-- On launch, `AuthBloc` reads any stored Sanctum token from `SecureTokenStorage` (`flutter_secure_storage`) and verifies it with `GET /api/auth/me`.
-- When unauthenticated, the user sees the polished **`LoginScreen`** (username 3–40 `[a-zA-Z0-9_-]`, password, show/hide toggle, `401`/`429` feedback, live server health pill).
-- On successful login (`POST /api/auth/login`), the returned token is stored securely on device and attached as `Authorization: Bearer <token>` on all protected requests.
-- On logout (`POST /api/auth/logout`) from the **`UserProfileSheet`** (tapping the user avatar in the AppBar), the token is revoked server-side and deleted locally.
-- Any `401` from a protected endpoint automatically triggers `AuthSessionExpired`, clears the local token, and returns to `LoginScreen`.
+### Auth Rules
+- **Only `/api/management/register` and `/api/management/login`** omit the Bearer token.
+- **All `/api/management/profile` and `/api/employees` requests** send `Authorization: Bearer <JWT_TOKEN>`.
+- Register does not return a token: after creating an account, the app navigates back to `LoginScreen`, pre-fills the username, and shows a confirmation banner.
+- Login stores the JWT in `flutter_secure_storage`; logout deletes the local copy and returns to `LoginScreen`.
+- Any `401` on a protected endpoint clears the local token and routes back to `LoginScreen`.
 
-## 4. Green Highlight Rule
-An employee card and detail header are highlighted in emerald **green** when:
-```text
-employee.highlightEligible == true   (status == "active" && years_of_service > 5)
+## 3. Employee Rules & Green Highlight
+- Employee `id` is a `String` (e.g. `"6b274686355afd8916deeae4"`).
+- `employment_date` is returned as ISO 8601 (`"2018-03-12T00:00:00.000Z"`), normalized to `YYYY-MM-DD`, and selected exclusively from a themed calendar picker (`showDatePicker`, capped at today) on both Add and Update forms.
+- Derived fields (`id`, `years_of_service`, `highlight_eligible`, `active_and_experienced`) are never sent in requests.
+- An employee card and profile header are highlighted in emerald **green** when `highlight_eligible == true || active_and_experienced == true`.
+
+## 4. App Flow
+1. **`SplashScreen`** — Animated logo, pulse ring, progress bar while `AuthBloc` checks the saved JWT via `GET /api/management/profile`.
+2. **`LoginScreen` / `RegisterScreen`** — If no valid token is saved, sign in or create a management account.
+3. **`EmployeeListScreen`** — CRM dashboard with summary KPI tiles (`Total`, `Active`, `5+ yrs`), green highlight legend, search bar, filter chips (`All`, `Active`, `Inactive`, `5+ yrs`), profile sheet (`UserProfileSheet` + Log Out), and FAB to add employees.
+4. **`EmployeeDetailScreen`** — Profile view with green hero highlight, live refresh, Activate/Deactivate toggle, Edit, and Delete confirmation.
+5. **`EmployeeFormScreen`** — Add / Edit form with calendar-only `employment_date` picker, validation, and server error mapping.
+
+## 5. Verification
+```bash
+flutter analyze --no-pub
+flutter test --no-pub
 ```
-Derived fields (`id`, `years_of_service`, `highlight_eligible`) and unknown fields are never sent on create/update requests.
-
-## 5. Networking & Logging (`Dio`)
-- `EmployeeApiService` uses `Dio` with timeouts, JSON headers, and `DioException` → `ApiException` mapping (`400`, `401`, `404`, `405`, `409`, `422`, `429`, `500`).
-- `ApiLoggingInterceptor` logs every request URL, headers, query params, payload, response status/headers/body, and errors in debug builds (`kDebugMode`).
-
-## 6. Architecture
-```text
-lib/
-├── main.dart                           # RepositoryProvider + AuthBloc gate + EmployeeBloc
-├── core/
-│   ├── config/api_config.dart          # Base URL from --dart-define
-│   └── theme/app_theme.dart            # Material 3 theme & green highlight tokens
-├── models/
-│   ├── auth_user.dart                  # AuthUser & AuthSession (Equatable)
-│   └── employee.dart                   # Employee, EmployeePayload, PaginationMeta
-├── services/
-│   ├── api_exception.dart              # Typed API error model (incl. 422 & 429)
-│   ├── api_logging_interceptor.dart    # Full Dio debug logger (redacts password)
-│   ├── employee_api_service.dart       # Dio REST client (auth + employees CRUD)
-│   └── token_storage.dart              # flutter_secure_storage wrapper
-├── bloc/
-│   ├── auth/                           # AuthBloc, AuthEvent, AuthState
-│   ├── employee_bloc.dart              # Employee directory BLoC
-│   ├── employee_event.dart
-│   └── employee_state.dart
-├── widgets/
-│   ├── employee_card.dart              # Green highlight card for active 5+ yrs
-│   ├── summary_stats_bar.dart          # Total, Active, and 5+ yrs KPI tiles
-│   └── user_profile_sheet.dart         # Profile (/api/auth/me) & Log Out sheet
-└── screens/
-    ├── login_screen.dart               # Modern Sanctum sign-in UI
-    ├── employee_list_screen.dart       # Directory, search, filters, pagination
-    ├── employee_detail_screen.dart     # Profile, status toggle, edit, delete
-    └── employee_form_screen.dart       # Create & edit form with validation
-```
-
-## 7. Verification
-- `flutter analyze --no-pub`
-- `flutter test --no-pub`

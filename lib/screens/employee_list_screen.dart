@@ -7,6 +7,7 @@ import '../bloc/employee_bloc.dart';
 import '../bloc/employee_event.dart';
 import '../bloc/employee_state.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/theme_cubit.dart';
 import '../models/employee.dart';
 import '../widgets/employee_card.dart';
 import '../widgets/summary_stats_bar.dart';
@@ -14,10 +15,8 @@ import '../widgets/user_profile_sheet.dart';
 import 'employee_detail_screen.dart';
 import 'employee_form_screen.dart';
 
-/// Main employee directory screen powered by [EmployeeBloc].
-///
-/// Displays summary metrics, the green highlight rule legend, debounced search,
-/// status filters, pagination, pull-to-refresh, and quick CRUD navigation.
+/// Main employee directory dashboard powered by [EmployeeBloc] with full
+/// System / Light / Dark theme support.
 class EmployeeListScreen extends StatefulWidget {
   const EmployeeListScreen({super.key});
 
@@ -35,41 +34,39 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
   }
 
   Future<void> _openCreateForm() async {
-    final created = await Navigator.of(context).push<Employee>(
+    final bloc = context.read<EmployeeBloc>();
+    await Navigator.of(context).push<Employee>(
       MaterialPageRoute(
-        builder: (_) => const EmployeeFormScreen(),
+        builder: (_) => BlocProvider<EmployeeBloc>.value(
+          value: bloc,
+          child: const EmployeeFormScreen(),
+        ),
       ),
     );
-    if (created != null && mounted) {
-      context.read<EmployeeBloc>().add(const EmployeesRefreshed());
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${created.name} added to the directory.'),
-          backgroundColor: AppTheme.highlightAccent,
-        ),
-      );
-    }
   }
 
   Future<void> _openDetail(Employee employee) async {
-    final deleted = await Navigator.of(context).push<bool>(
+    final bloc = context.read<EmployeeBloc>();
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => EmployeeDetailScreen(employee: employee),
+        builder: (_) => BlocProvider<EmployeeBloc>.value(
+          value: bloc,
+          child: EmployeeDetailScreen(employee: employee),
+        ),
       ),
     );
-    if (deleted == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${employee.name} was deleted.'),
-          backgroundColor: AppTheme.primary,
-        ),
-      );
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final authUser = context.select((AuthBloc bloc) => bloc.state.user);
+    final themeMode = context.watch<ThemeCubit>().state;
+    final themeIcon = switch (themeMode) {
+      ThemeMode.system => Icons.brightness_auto_rounded,
+      ThemeMode.light => Icons.light_mode_rounded,
+      ThemeMode.dark => Icons.dark_mode_rounded,
+    };
 
     return BlocListener<EmployeeBloc, EmployeeState>(
       listenWhen: (previous, current) =>
@@ -93,12 +90,12 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                   const Text('Employees'),
                   Text(
                     authUser != null
-                        ? 'Hi, ${authUser.name}'
-                        : 'Employee Management Directory',
-                    style: const TextStyle(
+                        ? 'Hi, ${authUser.displayName}'
+                        : 'Employee Directory',
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: AppTheme.textMuted,
+                      color: colors.textMuted,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -106,11 +103,10 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                 ],
               ),
               actions: [
-                _HealthBadge(
-                  status: state.healthStatus,
-                  onTap: () => context
-                      .read<EmployeeBloc>()
-                      .add(const HealthCheckRequested()),
+                IconButton(
+                  tooltip: 'Theme: ${themeMode.name}',
+                  onPressed: () => context.read<ThemeCubit>().cycle(),
+                  icon: Icon(themeIcon),
                 ),
                 IconButton(
                   tooltip: 'Refresh',
@@ -126,10 +122,10 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                       borderRadius: BorderRadius.circular(20),
                       onTap: () => UserProfileSheet.show(context, authUser),
                       child: Tooltip(
-                        message: '${authUser.name} (@${authUser.username})',
+                        message: '${authUser.displayName} (${authUser.email})',
                         child: CircleAvatar(
                           radius: 17,
-                          backgroundColor: AppTheme.primary,
+                          backgroundColor: colors.highlightAccent,
                           child: Text(
                             authUser.initials,
                             style: const TextStyle(
@@ -160,14 +156,13 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
   }
 
   Widget _buildBody(BuildContext context, EmployeeState state) {
+    final colors = context.appColors;
     final bloc = context.read<EmployeeBloc>();
 
     return RefreshIndicator(
-      color: AppTheme.highlightAccent,
+      color: colors.highlightAccent,
       onRefresh: () async {
-        final future = bloc.stream.firstWhere(
-          (s) => !s.isLoading && s.healthStatus != HealthStatus.checking,
-        );
+        final future = bloc.stream.firstWhere((s) => !s.isLoading);
         bloc.add(const EmployeesRefreshed());
         await future;
       },
@@ -175,7 +170,7 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -186,51 +181,19 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                     highlightedLoaded: state.highlightedCount,
                     loadedCount: state.loadedCount,
                   ),
-                  const SizedBox(height: 10),
-                  // Green highlight rule legend
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.highlightBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppTheme.highlightBorder.withValues(alpha: 0.55),
-                      ),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.verified_rounded,
-                          size: 16,
-                          color: AppTheme.highlightAccent,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Active employees with more than 5 completed years are highlighted in green.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.highlightText,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Search input
+                  const SizedBox(height: 14),
                   TextField(
                     controller: _searchController,
                     onChanged: (value) =>
                         bloc.add(EmployeesSearchChanged(value)),
                     textInputAction: TextInputAction.search,
+                    style: TextStyle(color: colors.textPrimary),
                     decoration: InputDecoration(
                       hintText: 'Search name, email, position, department...',
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: colors.textMuted,
+                      ),
                       suffixIcon: state.searchQuery.isNotEmpty
                           ? IconButton(
                               tooltip: 'Clear search',
@@ -238,13 +201,15 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                                 _searchController.clear();
                                 bloc.add(const EmployeesSearchCleared());
                               },
-                              icon: const Icon(Icons.close_rounded),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                color: colors.textMuted,
+                              ),
                             )
                           : null,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  // Filter chips
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -260,12 +225,12 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                               style: TextStyle(
                                 color: selected
                                     ? (isGreenChip
-                                        ? AppTheme.highlightText
-                                        : AppTheme.primary)
-                                    : AppTheme.textSecondary,
+                                        ? colors.highlightText
+                                        : colors.primary)
+                                    : colors.textSecondary,
                                 fontWeight: selected
                                     ? FontWeight.w700
-                                    : FontWeight.w500,
+                                    : FontWeight.w600,
                               ),
                             ),
                             avatar: isGreenChip
@@ -273,23 +238,23 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                                     Icons.verified_rounded,
                                     size: 16,
                                     color: selected
-                                        ? AppTheme.highlightAccent
-                                        : AppTheme.textMuted,
+                                        ? colors.highlightAccent
+                                        : colors.textMuted,
                                   )
                                 : null,
                             selected: selected,
                             selectedColor: isGreenChip
-                                ? AppTheme.highlightBadgeBg
-                                : AppTheme.primary.withValues(alpha: 0.12),
+                                ? colors.highlightBadgeBg
+                                : colors.primary.withValues(alpha: 0.14),
                             checkmarkColor: isGreenChip
-                                ? AppTheme.highlightText
-                                : AppTheme.primary,
+                                ? colors.highlightText
+                                : colors.primary,
                             side: BorderSide(
                               color: selected
                                   ? (isGreenChip
-                                      ? AppTheme.highlightBorder
-                                      : AppTheme.primary)
-                                  : AppTheme.cardBorder,
+                                      ? colors.highlightBorder
+                                      : colors.primary)
+                                  : colors.cardBorder,
                             ),
                             onSelected: (_) =>
                                 bloc.add(EmployeesFilterChanged(filter)),
@@ -302,9 +267,9 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
                     const SizedBox(height: 6),
                     Text(
                       '*Counts for Active & 5+ yrs reflect the ${state.loadedCount} of ${state.totalCount} loaded records.',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: AppTheme.textMuted,
+                        color: colors.textMuted,
                       ),
                     ),
                   ],
@@ -313,13 +278,14 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
             ),
           ),
           ..._buildListSlivers(context, state),
-          const SliverToBoxAdapter(child: SizedBox(height: 92)),
+          const SliverToBoxAdapter(child: SizedBox(height: 96)),
         ],
       ),
     );
   }
 
   List<Widget> _buildListSlivers(BuildContext context, EmployeeState state) {
+    final colors = context.appColors;
     final bloc = context.read<EmployeeBloc>();
 
     if (state.isLoading) {
@@ -375,26 +341,26 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppTheme.dangerBg,
+                color: colors.dangerBg,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: AppTheme.danger.withValues(alpha: 0.35),
+                  color: colors.danger.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
-                    color: AppTheme.danger,
+                    color: colors.danger,
                     size: 18,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       state.error!.message,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: AppTheme.danger,
+                        color: colors.danger,
                       ),
                     ),
                   ),
@@ -412,7 +378,7 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         sliver: SliverList.separated(
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final employee = items[index];
             return EmployeeCard(
@@ -423,15 +389,15 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
         ),
       ),
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         sliver: SliverToBoxAdapter(
           child: Column(
             children: [
               Text(
                 'Showing ${state.loadedCount} of ${state.totalCount} employees',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
-                  color: AppTheme.textMuted,
+                  color: colors.textMuted,
                 ),
               ),
               if (state.hasMore) ...[
@@ -460,64 +426,6 @@ class _EmployeeListScreenState extends State<EmployeeListScreen> {
   }
 }
 
-class _HealthBadge extends StatelessWidget {
-  const _HealthBadge({
-    required this.status,
-    required this.onTap,
-  });
-
-  final HealthStatus status;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final (color, label) = switch (status) {
-      HealthStatus.healthy => (AppTheme.highlightAccent, 'Online'),
-      HealthStatus.unhealthy => (AppTheme.danger, 'Offline'),
-      HealthStatus.checking => (AppTheme.warning, 'Checking'),
-      HealthStatus.unknown => (AppTheme.textMuted, 'API'),
-    };
-
-    return Tooltip(
-      message: 'API status: $label (tap to check)',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ErrorStateView extends StatelessWidget {
   const _ErrorStateView({
     required this.message,
@@ -531,6 +439,8 @@ class _ErrorStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -538,15 +448,15 @@ class _ErrorStateView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 58,
-              height: 58,
-              decoration: const BoxDecoration(
-                color: AppTheme.dangerBg,
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: colors.dangerBg,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.cloud_off_rounded,
-                color: AppTheme.danger,
+                color: colors.danger,
                 size: 28,
               ),
             ),
@@ -555,19 +465,19 @@ class _ErrorStateView extends StatelessWidget {
               statusCode != null
                   ? 'Request failed (HTTP $statusCode)'
                   : 'Unable to load employees',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: AppTheme.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
             const SizedBox(height: 18),
@@ -596,6 +506,8 @@ class _EmptyStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -603,25 +515,26 @@ class _EmptyStateView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 58,
-              height: 58,
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: colors.surface,
                 shape: BoxShape.circle,
+                border: Border.all(color: colors.cardBorder),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.groups_outlined,
-                color: AppTheme.textMuted,
+                color: colors.textMuted,
                 size: 30,
               ),
             ),
             const SizedBox(height: 14),
             Text(
               hasFilters ? 'No matching employees' : 'No employees yet',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             const SizedBox(height: 6),
@@ -630,9 +543,9 @@ class _EmptyStateView extends StatelessWidget {
                   ? 'Try adjusting your search term or status filter.'
                   : 'Add your first employee to start tracking tenure.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: AppTheme.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
             const SizedBox(height: 18),

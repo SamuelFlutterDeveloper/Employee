@@ -14,10 +14,7 @@ import 'employee_form_screen.dart';
 /// Displays complete details for a single employee with live status toggle,
 /// edit, and delete actions.
 class EmployeeDetailScreen extends StatefulWidget {
-  const EmployeeDetailScreen({
-    super.key,
-    required this.employee,
-  });
+  const EmployeeDetailScreen({super.key, required this.employee});
 
   final Employee employee;
 
@@ -42,9 +39,8 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
     try {
       final apiService = context.read<EmployeeApiService>();
       final fresh = await apiService.getEmployeeById(_employee.id);
-      if (mounted) {
+      if (mounted && !_isUpdating) {
         setState(() => _employee = fresh);
-        context.read<EmployeeBloc>().add(EmployeeUpdatedLocally(fresh));
       }
     } catch (_) {
       // Keep showing the passed-in record if background refresh fails.
@@ -59,49 +55,57 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
     setState(() => _isUpdating = true);
     try {
       final apiService = context.read<EmployeeApiService>();
-      final nextStatus =
-          _employee.isActive ? EmployeeStatus.inactive : EmployeeStatus.active;
+      final bloc = context.read<EmployeeBloc>();
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
+      final nextStatus = _employee.isActive
+          ? EmployeeStatus.inactive
+          : EmployeeStatus.active;
       final updated = await apiService.updateEmployee(
         _employee.id,
-        {'status': nextStatus.apiValue},
+        _employee.toPayload(statusOverride: nextStatus),
       );
       if (!mounted) return;
-      setState(() => _employee = updated);
-      context.read<EmployeeBloc>().add(EmployeeUpdatedLocally(updated));
-      _showSnack(
-        updated.isActive
-            ? '${updated.name} marked as Active.'
-            : '${updated.name} marked as Inactive.',
-      );
+      bloc.add(EmployeeUpdatedLocally(updated));
+      navigator.popUntil((route) => route.isFirst);
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              updated.isActive
+                  ? '${updated.name} marked as Active.'
+                  : '${updated.name} marked as Inactive.',
+            ),
+            backgroundColor: AppTheme.highlightAccent,
+          ),
+        );
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.isUnauthorized) {
         context.read<AuthBloc>().add(AuthSessionExpired(e.message));
-        Navigator.of(context).pop();
+        Navigator.of(context).popUntil((route) => route.isFirst);
         return;
       }
+      setState(() => _isUpdating = false);
       _showSnack(e.message, isError: true);
     } catch (e) {
       if (!mounted) return;
+      setState(() => _isUpdating = false);
       _showSnack(e.toString(), isError: true);
-    } finally {
-      if (mounted) {
-        setState(() => _isUpdating = false);
-      }
     }
   }
 
   Future<void> _openEdit() async {
-    final updated = await Navigator.of(context).push<Employee>(
+    final bloc = context.read<EmployeeBloc>();
+    await Navigator.of(context).push<Employee>(
       MaterialPageRoute(
-        builder: (_) => EmployeeFormScreen(employee: _employee),
+        builder: (_) => BlocProvider<EmployeeBloc>.value(
+          value: bloc,
+          child: EmployeeFormScreen(employee: _employee),
+        ),
       ),
     );
-    if (updated != null && mounted) {
-      setState(() => _employee = updated);
-      context.read<EmployeeBloc>().add(EmployeeUpdatedLocally(updated));
-      _showSnack('Employee details updated.');
-    }
   }
 
   Future<void> _confirmDelete() async {
@@ -131,15 +135,26 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
     try {
       final apiService = context.read<EmployeeApiService>();
       final bloc = context.read<EmployeeBloc>();
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
+      final deletedName = _employee.name;
       await apiService.deleteEmployee(_employee.id);
       if (!mounted) return;
       bloc.add(EmployeeDeletedLocally(_employee.id));
-      Navigator.of(context).pop(true);
+      navigator.popUntil((route) => route.isFirst);
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('$deletedName was deleted.'),
+            backgroundColor: AppTheme.primary,
+          ),
+        );
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.isUnauthorized) {
         context.read<AuthBloc>().add(AuthSessionExpired(e.message));
-        Navigator.of(context).pop();
+        Navigator.of(context).popUntil((route) => route.isFirst);
         return;
       }
       setState(() => _isUpdating = false);
@@ -152,16 +167,20 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
   }
 
   void _showSnack(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? AppTheme.danger : AppTheme.primary,
-      ),
-    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? AppTheme.danger : AppTheme.primary,
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final highlighted = _employee.shouldHighlight;
 
     return Scaffold(
@@ -193,9 +212,9 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
           IconButton(
             tooltip: 'Delete',
             onPressed: _isUpdating ? null : _confirmDelete,
-            icon: const Icon(
+            icon: Icon(
               Icons.delete_outline_rounded,
-              color: AppTheme.danger,
+              color: colors.danger,
             ),
           ),
         ],
@@ -205,43 +224,59 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
         children: [
           // Hero header card — highlighted in green when active + > 5 years
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              color: highlighted ? AppTheme.highlightBg : Colors.white,
-              borderRadius: BorderRadius.circular(20),
+              color: highlighted ? colors.highlightBg : colors.surface,
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: highlighted
-                    ? AppTheme.highlightBorder
-                    : AppTheme.cardBorder,
+                color: highlighted ? colors.highlightBorder : colors.cardBorder,
                 width: highlighted ? 1.8 : 1,
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: colors.shadowColor,
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: Column(
               children: [
                 Container(
-                  width: 76,
-                  height: 76,
+                  width: 80,
+                  height: 80,
                   decoration: BoxDecoration(
+                    gradient: highlighted
+                        ? LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              colors.highlightBorder,
+                              colors.highlightAccent,
+                            ],
+                          )
+                        : null,
                     color: highlighted
-                        ? AppTheme.highlightAccent
+                        ? null
                         : (_employee.isActive
-                            ? AppTheme.primary
-                            : AppTheme.textMuted),
+                            ? colors.primary
+                            : colors.textMuted),
                     shape: BoxShape.circle,
                     border: highlighted
-                        ? Border.all(
-                            color: AppTheme.highlightBadgeBg,
-                            width: 4,
-                          )
+                        ? Border.all(color: colors.highlightBadgeBg, width: 4)
                         : null,
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     _employee.initials,
-                    style: const TextStyle(
-                      fontSize: 26,
+                    style: TextStyle(
+                      fontSize: 28,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: (!highlighted &&
+                              _employee.isActive &&
+                              context.isDarkMode)
+                          ? const Color(0xFF0B1220)
+                          : Colors.white,
                     ),
                   ),
                 ),
@@ -253,8 +288,8 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     color: highlighted
-                        ? AppTheme.highlightText
-                        : AppTheme.textPrimary,
+                        ? colors.highlightText
+                        : colors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -265,17 +300,17 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: highlighted
-                        ? AppTheme.highlightAccent
-                        : AppTheme.textSecondary,
+                        ? colors.highlightAccent
+                        : colors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   _employee.department,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
-                    color: AppTheme.textMuted,
+                    color: colors.textMuted,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -290,64 +325,28 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                           ? Icons.check_circle_outline_rounded
                           : Icons.pause_circle_outline_rounded,
                       bgColor: highlighted
-                          ? AppTheme.highlightBadgeBg
+                          ? colors.highlightBadgeBg
                           : (_employee.isActive
-                              ? AppTheme.activeBg
-                              : AppTheme.inactiveBg),
+                              ? colors.activeBg
+                              : colors.inactiveBg),
                       fgColor: highlighted
-                          ? AppTheme.highlightText
+                          ? colors.highlightText
                           : (_employee.isActive
-                              ? AppTheme.activeText
-                              : AppTheme.inactiveText),
+                              ? colors.activeText
+                              : colors.inactiveText),
                     ),
                     _Pill(
                       label: '${_employee.tenureLabel} of service',
                       icon: Icons.work_history_outlined,
                       bgColor: highlighted
-                          ? Colors.white
-                          : AppTheme.surfaceBackground,
+                          ? colors.highlightBadgeBg.withValues(alpha: 0.6)
+                          : colors.surfaceSubtle,
                       fgColor: highlighted
-                          ? AppTheme.highlightText
-                          : AppTheme.textSecondary,
+                          ? colors.highlightText
+                          : colors.textSecondary,
                     ),
                   ],
                 ),
-                if (highlighted) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.highlightAccent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.verified_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                        SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Highlighted: Active employee with more than 5 years of service',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -360,12 +359,12 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Details',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -396,21 +395,9 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                   _DetailRow(
                     icon: Icons.timeline_rounded,
                     label: 'Completed Years',
-                    value: '${_employee.yearsOfService} '
+                    value:
+                        '${_employee.yearsOfService} '
                         '${_employee.yearsOfService == 1 ? 'year' : 'years'}',
-                  ),
-                  const Divider(height: 22),
-                  _DetailRow(
-                    icon: Icons.eco_outlined,
-                    label: 'Green Highlight Eligible',
-                    value: _employee.highlightEligible
-                        ? 'Yes (active & > 5 years)'
-                        : _employee.isActive
-                            ? 'No (needs more than 5 completed years)'
-                            : 'No (employee is inactive)',
-                    valueColor: _employee.highlightEligible
-                        ? AppTheme.highlightText
-                        : AppTheme.textSecondary,
                   ),
                 ],
               ),
@@ -421,27 +408,26 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
           // Actions
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _isUpdating ? null : _toggleStatus,
-                  icon: _isUpdating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          _employee.isActive
-                              ? Icons.person_off_outlined
-                              : Icons.person_outline_rounded,
-                          size: 18,
-                        ),
-                  label: Text(
-                    _employee.isActive ? 'Set Inactive' : 'Set Active',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
+              // Expanded(
+              //   child: OutlinedButton.icon(
+              //     onPressed: _isUpdating ? null : _toggleStatus,
+              //     icon: _isUpdating
+              //         ? const SizedBox(
+              //             width: 16,
+              //             height: 16,
+              //             child: CircularProgressIndicator(strokeWidth: 2),
+              //           )
+              //         : Icon(
+              //             _employee.isActive
+              //                 ? Icons.person_off_outlined
+              //                 : Icons.person_outline_rounded,
+              //             size: 18,
+              //           ),
+              //     label: Text(
+              //       _employee.isActive ? 'Set Inactive' : 'Set Active',
+              //     ),
+              //   ),
+              // ),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _isUpdating ? null : _openEdit,
@@ -502,20 +488,20 @@ class _DetailRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    this.valueColor,
   });
 
   final IconData icon;
   final String label;
   final String value;
-  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 19, color: AppTheme.textMuted),
+        Icon(icon, size: 19, color: colors.textMuted),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -523,10 +509,10 @@ class _DetailRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: AppTheme.textMuted,
+                  color: colors.textMuted,
                 ),
               ),
               const SizedBox(height: 2),
@@ -535,7 +521,7 @@ class _DetailRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w600,
-                  color: valueColor ?? AppTheme.textPrimary,
+                  color: colors.textPrimary,
                 ),
               ),
             ],

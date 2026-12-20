@@ -7,17 +7,13 @@ sealed class AuthEvent extends Equatable {
   List<Object?> get props => const [];
 }
 
-/// Checks for a saved Sanctum token on startup and validates it with `/api/auth/me`.
+/// Checks for a saved JWT token on startup and validates it with
+/// `GET /api/management/profile`.
 final class AuthCheckRequested extends AuthEvent {
   const AuthCheckRequested();
 }
 
-/// Checks public `/api/health` status (used on the login screen).
-final class AuthHealthCheckRequested extends AuthEvent {
-  const AuthHealthCheckRequested();
-}
-
-/// Submits username and password to `POST /api/auth/login`.
+/// Submits username and password to `POST /api/management/login`.
 final class AuthLoginRequested extends AuthEvent {
   const AuthLoginRequested({
     required this.username,
@@ -31,38 +27,28 @@ final class AuthLoginRequested extends AuthEvent {
   List<Object?> get props => [username, password];
 }
 
-/// Submits account creation fields to `POST /api/auth/register`.
+/// Submits management account fields to `POST /api/management/register`.
 final class AuthRegisterRequested extends AuthEvent {
   const AuthRegisterRequested({
-    required this.name,
     required this.username,
     required this.email,
     required this.password,
-    required this.passwordConfirmation,
   });
 
-  final String name;
   final String username;
   final String email;
   final String password;
-  final String passwordConfirmation;
 
   @override
-  List<Object?> get props => [
-        name,
-        username,
-        email,
-        password,
-        passwordConfirmation,
-      ];
+  List<Object?> get props => [username, email, password];
 }
 
-/// Clears any displayed auth error message and field-level validation errors.
+/// Clears any displayed auth banner message and field-level validation errors.
 final class AuthErrorCleared extends AuthEvent {
   const AuthErrorCleared();
 }
 
-/// Calls `POST /api/auth/logout` and clears the local token.
+/// Clears the saved management JWT token and returns to sign in.
 final class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }

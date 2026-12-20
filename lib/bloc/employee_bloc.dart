@@ -33,7 +33,6 @@ class EmployeeBloc extends Bloc<EmployeeEvent, EmployeeState> {
     on<EmployeesFilterChanged>(_onFilterChanged);
     on<EmployeeUpdatedLocally>(_onUpdatedLocally);
     on<EmployeeDeletedLocally>(_onDeletedLocally);
-    on<HealthCheckRequested>(_onHealthCheck);
   }
 
   final EmployeeApiService _apiService;
@@ -53,41 +52,14 @@ class EmployeeBloc extends Bloc<EmployeeEvent, EmployeeState> {
     EmployeesStarted event,
     Emitter<EmployeeState> emit,
   ) async {
-    await Future.wait([
-      _checkHealth(emit),
-      _fetchFirstPage(emit, showLoader: true),
-    ]);
+    await _fetchFirstPage(emit, showLoader: true);
   }
 
   Future<void> _onRefreshed(
     EmployeesRefreshed event,
     Emitter<EmployeeState> emit,
   ) async {
-    await Future.wait([
-      _checkHealth(emit),
-      _fetchFirstPage(emit, showLoader: event.showLoader),
-    ]);
-  }
-
-  Future<void> _onHealthCheck(
-    HealthCheckRequested event,
-    Emitter<EmployeeState> emit,
-  ) async {
-    await _checkHealth(emit);
-  }
-
-  Future<void> _checkHealth(Emitter<EmployeeState> emit) async {
-    emit(state.copyWith(healthStatus: HealthStatus.checking));
-    try {
-      final ok = await _apiService.checkHealth();
-      emit(
-        state.copyWith(
-          healthStatus: ok ? HealthStatus.healthy : HealthStatus.unhealthy,
-        ),
-      );
-    } on ApiException {
-      emit(state.copyWith(healthStatus: HealthStatus.unhealthy));
-    }
+    await _fetchFirstPage(emit, showLoader: event.showLoader);
   }
 
   Future<void> _fetchFirstPage(

@@ -14,14 +14,6 @@ enum EmployeeFilter {
   final String label;
 }
 
-/// Connectivity status of the public `GET /api/health` endpoint.
-enum HealthStatus {
-  unknown,
-  checking,
-  healthy,
-  unhealthy,
-}
-
 /// High-level fetch status for the employee directory.
 enum EmployeeLoadStatus {
   initial,
@@ -40,7 +32,6 @@ class EmployeeState extends Equatable {
       total: 0,
       totalPages: 0,
     ),
-    this.healthStatus = HealthStatus.unknown,
     this.searchQuery = '',
     this.filter = EmployeeFilter.all,
     this.isLoadingMore = false,
@@ -50,7 +41,6 @@ class EmployeeState extends Equatable {
   final EmployeeLoadStatus status;
   final List<Employee> employees;
   final PaginationMeta meta;
-  final HealthStatus healthStatus;
   final String searchQuery;
   final EmployeeFilter filter;
   final bool isLoadingMore;
@@ -66,20 +56,29 @@ class EmployeeState extends Equatable {
       employees.where((e) => e.shouldHighlight).length;
   int get activeLoadedCount => employees.where((e) => e.isActive).length;
 
-  /// Employees displayed after applying the optional client-side `5+ yrs`
-  /// highlight filter.
+  /// Employees displayed after applying search, status, and `5+ yrs` filters.
   List<Employee> get visibleEmployees {
-    if (filter == EmployeeFilter.highlighted) {
-      return employees.where((e) => e.shouldHighlight).toList();
-    }
-    return employees;
+    final trimmedQuery = searchQuery.trim().toLowerCase();
+    return employees.where((employee) {
+      final matchesFilter = switch (filter) {
+        EmployeeFilter.all => true,
+        EmployeeFilter.active => employee.isActive,
+        EmployeeFilter.inactive => !employee.isActive,
+        EmployeeFilter.highlighted => employee.shouldHighlight,
+      };
+      if (!matchesFilter) return false;
+      if (trimmedQuery.isEmpty) return true;
+      return employee.name.toLowerCase().contains(trimmedQuery) ||
+          employee.email.toLowerCase().contains(trimmedQuery) ||
+          employee.position.toLowerCase().contains(trimmedQuery) ||
+          employee.department.toLowerCase().contains(trimmedQuery);
+    }).toList();
   }
 
   EmployeeState copyWith({
     EmployeeLoadStatus? status,
     List<Employee>? employees,
     PaginationMeta? meta,
-    HealthStatus? healthStatus,
     String? searchQuery,
     EmployeeFilter? filter,
     bool? isLoadingMore,
@@ -90,7 +89,6 @@ class EmployeeState extends Equatable {
       status: status ?? this.status,
       employees: employees ?? this.employees,
       meta: meta ?? this.meta,
-      healthStatus: healthStatus ?? this.healthStatus,
       searchQuery: searchQuery ?? this.searchQuery,
       filter: filter ?? this.filter,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
@@ -103,7 +101,6 @@ class EmployeeState extends Equatable {
         status,
         employees,
         meta,
-        healthStatus,
         searchQuery,
         filter,
         isLoadingMore,

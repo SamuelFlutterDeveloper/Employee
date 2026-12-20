@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// Compact summary row showing total matching employees, active loaded count,
-/// and how many loaded employees qualify for the green 5+ years highlight.
+/// Compact summary row showing total matching employees, active count,
+/// and 5+ years count, styled cleanly for both Light and Dark themes.
 class SummaryStatsBar extends StatelessWidget {
   const SummaryStatsBar({
     super.key,
@@ -20,6 +20,7 @@ class SummaryStatsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final isPartial = loadedCount < total;
 
     return Row(
@@ -29,9 +30,9 @@ class SummaryStatsBar extends StatelessWidget {
             label: 'Total',
             value: total.toString(),
             icon: Icons.groups_rounded,
-            color: AppTheme.primary,
-            backgroundColor: Colors.white,
-            borderColor: AppTheme.cardBorder,
+            color: colors.primary,
+            backgroundColor: colors.surface,
+            borderColor: colors.cardBorder,
           ),
         ),
         const SizedBox(width: 10),
@@ -40,9 +41,9 @@ class SummaryStatsBar extends StatelessWidget {
             label: isPartial ? 'Active*' : 'Active',
             value: activeLoaded.toString(),
             icon: Icons.person_outline_rounded,
-            color: AppTheme.activeText,
-            backgroundColor: Colors.white,
-            borderColor: AppTheme.cardBorder,
+            color: colors.activeText,
+            backgroundColor: colors.surface,
+            borderColor: colors.cardBorder,
           ),
         ),
         const SizedBox(width: 10),
@@ -51,9 +52,9 @@ class SummaryStatsBar extends StatelessWidget {
             label: isPartial ? '5+ yrs*' : '5+ yrs',
             value: highlightedLoaded.toString(),
             icon: Icons.verified_rounded,
-            color: AppTheme.highlightText,
-            backgroundColor: AppTheme.highlightBg,
-            borderColor: AppTheme.highlightBorder,
+            color: colors.highlightText,
+            backgroundColor: colors.highlightBg,
+            borderColor: colors.highlightBorder,
           ),
         ),
       ],
@@ -80,16 +81,25 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadowColor,
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
+          Icon(icon, size: 19, color: color),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -99,7 +109,7 @@ class _StatTile extends StatelessWidget {
                 Text(
                   value,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: color,
                     height: 1.1,
@@ -110,7 +120,7 @@ class _StatTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: color.withValues(alpha: 0.78),
+                    color: color.withValues(alpha: 0.8),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

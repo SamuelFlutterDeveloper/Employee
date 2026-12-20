@@ -9,11 +9,11 @@ import '../models/employee.dart';
 import 'api_exception.dart';
 import 'api_logging_interceptor.dart';
 
-/// REST client for the Laravel 13 Sanctum Employee Management API built with
-/// [Dio].
+/// REST client for the Management & Employee CRM API built with [Dio].
 ///
-/// Logs every request URL, headers, payload, response status/headers/body, and
-/// errors in debug builds via [ApiLoggingInterceptor].
+/// Only `/api/management/register` and `/api/management/login` are public.
+/// All `/api/management/profile` and `/api/employees` requests pass
+/// `Authorization: Bearer <token>`.
 class EmployeeApiService {
   EmployeeApiService({
     required ApiConfig config,
@@ -22,23 +22,21 @@ class EmployeeApiService {
     bool enableLogging = kDebugMode,
     void Function(String message)? logWriter,
     Duration timeout = const Duration(seconds: 15),
-  })  : _config = config,
-        _accessToken = initialToken?.trim(),
-        _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: config.normalizedBaseUrl,
-                connectTimeout: timeout,
-                receiveTimeout: timeout,
-                sendTimeout: timeout,
-                headers: const {'Accept': 'application/json'},
-              ),
-            ) {
+  }) : _config = config,
+       _accessToken = initialToken?.trim(),
+       _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               baseUrl: config.normalizedBaseUrl,
+               connectTimeout: timeout,
+               receiveTimeout: timeout,
+               sendTimeout: timeout,
+               headers: const {'Accept': 'application/json'},
+             ),
+           ) {
     _dio.interceptors.add(
-      ApiLoggingInterceptor(
-        enabled: enableLogging,
-        logWriter: logWriter,
-      ),
+      ApiLoggingInterceptor(enabled: enableLogging, logWriter: logWriter),
     );
   }
 
@@ -60,43 +58,24 @@ class EmployeeApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // Public endpoints
+  // Public endpoints (NO Bearer token)
   // ---------------------------------------------------------------------------
 
-  /// Calls `GET /api/health` (public — no Bearer token required).
-  Future<bool> checkHealth() async {
-    try {
-      final response = await _dio.get<dynamic>(
-        '/api/health',
-        options: Options(headers: const {'Accept': 'application/json'}),
-      );
-      final json = _asJsonObject(response.data);
-      return json?['status'] == 'ok';
-    } on DioException catch (e) {
-      throw _mapDioException(e);
-    }
-  }
-
-  /// Calls `POST /api/auth/register` to create a new account.
+  /// Calls `POST /api/management/register` (no Bearer token).
   ///
-  /// On success (`201 Created`), stores the returned token in memory and
-  /// returns the full [AuthSession].
-  Future<AuthSession> register({
-    required String name,
+  /// Does not issue a token; user logs in via [login] afterward.
+  Future<RegisterResult> register({
     required String username,
     required String email,
     required String password,
-    required String passwordConfirmation,
   }) async {
     try {
       final response = await _dio.post<dynamic>(
-        '/api/auth/register',
+        '/api/management/register',
         data: {
-          'name': name.trim(),
           'username': username.trim(),
           'email': email.trim(),
           'password': password,
-          // 'password_confirmation': passwordConfirmation,
         },
         options: Options(
           headers: const {
@@ -112,33 +91,26 @@ class EmployeeApiService {
           message: 'Unexpected registration response format from the server.',
         );
       }
-      final session = AuthSession.fromJson(json);
-      setAccessToken(session.token);
-      return session;
+      return RegisterResult.fromJson(json);
     } on DioException catch (e) {
       throw _mapDioException(e);
-    } on FormatException {
-      throw const ApiException(
-        message: 'Unexpected registration response format from the server.',
-      );
+    } on FormatException catch (e) {
+      throw ApiException(message: e.message);
     }
   }
 
-  /// Calls `POST /api/auth/login` with username and password.
+  /// Calls `POST /api/management/login` (no Bearer token).
   ///
-  /// On success, saves the returned Sanctum token in memory and returns the
-  /// full [AuthSession].
+  /// On success, saves the returned JWT token in memory and returns the full
+  /// [AuthSession].
   Future<AuthSession> login({
     required String username,
     required String password,
   }) async {
     try {
       final response = await _dio.post<dynamic>(
-        '/api/auth/login',
-        data: {
-          'username': username.trim(),
-          'password': password,
-        },
+        '/api/management/login',
+        data: {'username': username.trim(), 'password': password},
         options: Options(
           headers: const {
             'Accept': 'application/json',
@@ -158,54 +130,41 @@ class EmployeeApiService {
       return session;
     } on DioException catch (e) {
       throw _mapDioException(e);
-    } on FormatException {
-      throw const ApiException(
-        message: 'Unexpected login response format from the server.',
-      );
+    } on FormatException catch (e) {
+      throw ApiException(message: e.message);
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Auth endpoints (Bearer token required)
+  // Protected management endpoint (Bearer token required)
   // ---------------------------------------------------------------------------
 
-  /// Calls `GET /api/auth/me` to validate the current token and fetch the
-  /// authenticated user's profile.
+  /// Calls `GET /api/management/profile` to validate the saved token and fetch
+  /// the authenticated management account profile.
   Future<AuthUser> getCurrentUser() async {
     try {
       final response = await _dio.get<dynamic>(
-        '/api/auth/me',
+        '/api/management/profile',
         options: _authOptions(),
       );
       final json = _asJsonObject(response.data);
-      final data = json?['data'];
-      if (data is! Map<String, dynamic>) {
-        throw const ApiException(
-          message: 'Unexpected profile payload returned by the server.',
+      final raw = json?['management'] ?? json?['data'];
+      if (raw is Map) {
+        return AuthUser.fromJson(
+          raw.map((key, value) => MapEntry(key.toString(), value)),
         );
       }
-      return AuthUser.fromJson(data);
+      throw const ApiException(
+        message: 'Unexpected profile payload returned by the server.',
+      );
     } on DioException catch (e) {
       throw _mapDioException(e);
     }
   }
 
-  /// Calls `POST /api/auth/logout` to revoke the current Sanctum token and
-  /// clears the in-memory copy.
+  /// Clears the local in-memory JWT token.
   Future<void> logout() async {
-    try {
-      await _dio.post<dynamic>(
-        '/api/auth/logout',
-        options: _authOptions(),
-      );
-    } on DioException catch (e) {
-      // Treat 401 on logout as already logged out.
-      if (e.response?.statusCode != 401) {
-        throw _mapDioException(e);
-      }
-    } finally {
-      clearAccessToken();
-    }
+    clearAccessToken();
   }
 
   // ---------------------------------------------------------------------------
@@ -251,7 +210,7 @@ class EmployeeApiService {
   }
 
   /// Calls `GET /api/employees/{id}`.
-  Future<Employee> getEmployeeById(int id) async {
+  Future<Employee> getEmployeeById(String id) async {
     try {
       final response = await _dio.get<dynamic>(
         '/api/employees/$id',
@@ -277,16 +236,13 @@ class EmployeeApiService {
     }
   }
 
-  /// Calls `PATCH /api/employees/{id}` with a partial JSON body and returns the
-  /// complete updated [Employee] including recalculated derived fields.
-  Future<Employee> updateEmployee(int id, Map<String, dynamic> patch) async {
-    if (patch.isEmpty) {
-      return getEmployeeById(id);
-    }
+  /// Calls `PUT /api/employees/{id}` with the employee payload and returns the
+  /// updated [Employee] including recalculated derived fields.
+  Future<Employee> updateEmployee(String id, EmployeePayload payload) async {
     try {
-      final response = await _dio.patch<dynamic>(
+      final response = await _dio.put<dynamic>(
         '/api/employees/$id',
-        data: patch,
+        data: payload.toUpdateJson(),
         options: _authOptions(includeJsonContentType: true),
       );
       return _decodeEmployeeEnvelope(response.data);
@@ -295,13 +251,10 @@ class EmployeeApiService {
     }
   }
 
-  /// Calls `DELETE /api/employees/{id}` expecting `204 No Content`.
-  Future<void> deleteEmployee(int id) async {
+  /// Calls `DELETE /api/employees/{id}`.
+  Future<void> deleteEmployee(String id) async {
     try {
-      await _dio.delete<dynamic>(
-        '/api/employees/$id',
-        options: _authOptions(),
-      );
+      await _dio.delete<dynamic>('/api/employees/$id', options: _authOptions());
     } on DioException catch (e) {
       throw _mapDioException(e);
     }
@@ -325,44 +278,45 @@ class EmployeeApiService {
 
   Employee _decodeEmployeeEnvelope(dynamic body) {
     final json = _asJsonObject(body);
-    final data = json?['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const ApiException(
-        message: 'Unexpected employee payload returned by the server.',
+    final raw = json?['employee'] ?? json?['data'];
+    if (raw is Map) {
+      return Employee.fromJson(
+        raw.map((key, value) => MapEntry(key.toString(), value)),
       );
     }
-    return Employee.fromJson(data);
+    if (json != null && (json.containsKey('id') || json.containsKey('_id'))) {
+      return Employee.fromJson(json);
+    }
+    throw const ApiException(
+      message: 'Unexpected employee payload returned by the server.',
+    );
   }
 
   ApiException _mapDioException(DioException error) {
     if (error.response != null) {
       final statusCode = error.response!.statusCode ?? 0;
       final json = _asJsonObject(error.response!.data);
-      return ApiException.fromResponseBody(
-        statusCode: statusCode,
-        json: json,
-      );
+      return ApiException.fromResponseBody(statusCode: statusCode, json: json);
     }
 
     return switch (error.type) {
       DioExceptionType.connectionTimeout ||
       DioExceptionType.sendTimeout ||
-      DioExceptionType.receiveTimeout =>
-        const ApiException(
-          message: 'The server took too long to respond. Please try again.',
-        ),
+      DioExceptionType.receiveTimeout => const ApiException(
+        message: 'The server took too long to respond. Please try again.',
+      ),
       DioExceptionType.connectionError => const ApiException(
-          message:
-              'Could not reach the server. Check your internet connection and API base URL.',
-        ),
+        message:
+            'Could not reach the server. Check your internet connection and API base URL.',
+      ),
       DioExceptionType.cancel => const ApiException(
-          message: 'The request was cancelled.',
-        ),
+        message: 'The request was cancelled.',
+      ),
       _ => ApiException(
-          message: error.message?.trim().isNotEmpty == true
-              ? error.message!.trim()
-              : 'Network request failed. Please try again.',
-        ),
+        message: error.message?.trim().isNotEmpty == true
+            ? error.message!.trim()
+            : 'Network request failed. Please try again.',
+      ),
     };
   }
 

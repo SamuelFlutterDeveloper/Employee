@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/employee.dart';
 
-/// Displays a single employee in the directory list.
+/// Modern CRM employee card supporting both Light and Dark themes.
 ///
 /// Active employees with more than 5 completed years (`employee.shouldHighlight`)
-/// are highlighted in emerald green with a left accent bar, soft tinted
-/// background, green avatar ring, and a `"5+ yrs • Highlighted"` badge.
+/// stand out in emerald green with a tinted card surface, green border, left
+/// accent strip, gradient avatar, and a crisp `5+ yrs` verified badge.
 class EmployeeCard extends StatelessWidget {
   const EmployeeCard({
     super.key,
@@ -20,174 +20,288 @@ class EmployeeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final highlighted = employee.shouldHighlight;
 
-    final backgroundColor = highlighted ? AppTheme.highlightBg : Colors.white;
+    final cardColor = highlighted ? colors.highlightBg : colors.surface;
     final borderColor =
-        highlighted ? AppTheme.highlightBorder : AppTheme.cardBorder;
-    final borderWidth = highlighted ? 1.5 : 1.0;
+        highlighted ? colors.highlightBorder : colors.cardBorder;
 
     return Semantics(
       label: highlighted
-          ? '${employee.name}, ${employee.position}, active with ${employee.tenureLabel}, highlighted'
+          ? '${employee.name}, ${employee.position}, active with ${employee.tenureLabel}'
           : '${employee.name}, ${employee.position}, ${employee.status.label}, ${employee.tenureLabel}',
       button: true,
-      child: Material(
-        color: backgroundColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: borderColor, width: borderWidth),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: highlighted
+                  ? colors.highlightAccent.withValues(alpha: 0.10)
+                  : colors.shadowColor,
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (highlighted)
-                  Container(
-                    width: 6,
-                    color: AppTheme.highlightAccent,
-                  ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _Avatar(
-                              initials: employee.initials,
-                              highlighted: highlighted,
-                              isActive: employee.isActive,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          employee.name,
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700,
-                                            color: highlighted
-                                                ? AppTheme.highlightText
-                                                : AppTheme.textPrimary,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _StatusBadge(
-                                        status: employee.status,
-                                        highlighted: highlighted,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${employee.position} · ${employee.department}',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: highlighted
-                                          ? AppTheme.highlightAccent
-                                          : AppTheme.textSecondary,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.mail_outline_rounded,
-                                        size: 14,
-                                        color: highlighted
-                                            ? AppTheme.highlightAccent
-                                                .withValues(alpha: 0.85)
-                                            : AppTheme.textMuted,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Expanded(
-                                        child: Text(
-                                          employee.email,
-                                          style: const TextStyle(
-                                            fontSize: 12.5,
-                                            color: AppTheme.textMuted,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
+        child: Material(
+          color: cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(
+              color: borderColor,
+              width: highlighted ? 1.5 : 1.0,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (highlighted)
+                    Container(
+                      width: 5,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            colors.highlightBorder,
+                            colors.highlightAccent,
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            _InfoPill(
-                              icon: Icons.calendar_today_rounded,
-                              label: 'Joined ${employee.employmentDate}',
-                              highlighted: highlighted,
-                            ),
-                            _InfoPill(
-                              icon: Icons.work_history_outlined,
-                              label: employee.tenureLabel,
-                              highlighted: highlighted,
-                            ),
-                            if (highlighted)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.highlightAccent,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
+                      ),
+                    ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 12, 13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Top row: Avatar + Name/Role + Status + Chevron
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              _AvatarWithDot(
+                                initials: employee.initials,
+                                highlighted: highlighted,
+                                isActive: employee.isActive,
+                                cardColor: cardColor,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      Icons.verified_rounded,
-                                      size: 13,
-                                      color: Colors.white,
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            employee.name,
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -0.2,
+                                              color: highlighted
+                                                  ? colors.highlightText
+                                                  : colors.textPrimary,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _StatusChip(
+                                          status: employee.status,
+                                          highlighted: highlighted,
+                                        ),
+                                      ],
                                     ),
-                                    SizedBox(width: 4),
+                                    const SizedBox(height: 3),
                                     Text(
-                                      '5+ yrs Highlighted',
+                                      employee.position,
                                       style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: highlighted
+                                            ? colors.highlightAccent
+                                            : colors.textSecondary,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: highlighted
+                                                ? colors.highlightBadgeBg
+                                                    .withValues(alpha: 0.75)
+                                                : colors.surfaceSubtle,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            employee.department,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: highlighted
+                                                  ? colors.highlightText
+                                                  : colors.textSecondary,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          Icons.calendar_today_rounded,
+                                          size: 11.5,
+                                          color: colors.textMuted,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            employee.employmentDate,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: colors.textMuted,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
                               ),
-                          ],
-                        ),
-                      ],
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 22,
+                                color: highlighted
+                                    ? colors.highlightAccent
+                                        .withValues(alpha: 0.7)
+                                    : colors.textMuted.withValues(alpha: 0.7),
+                              ),
+                            ],
+                          ),
+
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: highlighted
+                                  ? colors.highlightBorder
+                                      .withValues(alpha: 0.25)
+                                  : colors.divider,
+                            ),
+                          ),
+
+                          // Bottom footer: Email + Tenure pill
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.mail_outline_rounded,
+                                size: 14.5,
+                                color: highlighted
+                                    ? colors.highlightAccent
+                                    : colors.textMuted,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  employee.email,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textMuted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              if (highlighted)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.highlightAccent,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.verified_rounded,
+                                        size: 13,
+                                        color: Colors.white,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        '5+ yrs',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceSubtle,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.schedule_rounded,
+                                        size: 12.5,
+                                        color: colors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        employee.tenureLabel,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -196,51 +310,82 @@ class EmployeeCard extends StatelessWidget {
   }
 }
 
-class _Avatar extends StatelessWidget {
-  const _Avatar({
+class _AvatarWithDot extends StatelessWidget {
+  const _AvatarWithDot({
     required this.initials,
     required this.highlighted,
     required this.isActive,
+    required this.cardColor,
   });
 
   final String initials;
   final bool highlighted;
   final bool isActive;
+  final Color cardColor;
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = highlighted
-        ? AppTheme.highlightAccent
-        : (isActive ? AppTheme.primary.withValues(alpha: 0.1) : AppTheme.inactiveBg);
-    final fgColor = highlighted
-        ? Colors.white
-        : (isActive ? AppTheme.primary : AppTheme.textMuted);
+    final colors = context.appColors;
 
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        color: bgColor,
-        shape: BoxShape.circle,
-        border: highlighted
-            ? Border.all(color: AppTheme.highlightBadgeBg, width: 2.5)
-            : null,
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initials,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: fgColor,
-        ),
+    return SizedBox(
+      width: 50,
+      height: 50,
+      child: Stack(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: highlighted
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        colors.highlightBorder,
+                        colors.highlightAccent,
+                      ],
+                    )
+                  : null,
+              color: highlighted
+                  ? null
+                  : (isActive
+                      ? colors.primary.withValues(alpha: 0.12)
+                      : colors.inactiveBg),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              initials,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: highlighted
+                    ? Colors.white
+                    : (isActive ? colors.primary : colors.textMuted),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 1,
+            bottom: 1,
+            child: Container(
+              width: 13,
+              height: 13,
+              decoration: BoxDecoration(
+                color: isActive ? colors.highlightBorder : colors.textMuted,
+                shape: BoxShape.circle,
+                border: Border.all(color: cardColor, width: 2.2),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({
     required this.status,
     required this.highlighted,
   });
@@ -250,13 +395,14 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     final isActive = status == EmployeeStatus.active;
     final bgColor = highlighted
-        ? AppTheme.highlightBadgeBg
-        : (isActive ? AppTheme.activeBg : AppTheme.inactiveBg);
+        ? colors.highlightBadgeBg
+        : (isActive ? colors.activeBg : colors.inactiveBg);
     final fgColor = highlighted
-        ? AppTheme.highlightText
-        : (isActive ? AppTheme.activeText : AppTheme.inactiveText);
+        ? colors.highlightText
+        : (isActive ? colors.activeText : colors.inactiveText);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -267,57 +413,10 @@ class _StatusBadge extends StatelessWidget {
       child: Text(
         status.label,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           color: fgColor,
         ),
-      ),
-    );
-  }
-}
-
-class _InfoPill extends StatelessWidget {
-  const _InfoPill({
-    required this.icon,
-    required this.label,
-    required this.highlighted,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) {
-    final bgColor = highlighted
-        ? Colors.white.withValues(alpha: 0.78)
-        : AppTheme.surfaceBackground;
-    final fgColor =
-        highlighted ? AppTheme.highlightText : AppTheme.textSecondary;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
-        border: highlighted
-            ? Border.all(color: AppTheme.highlightBorder.withValues(alpha: 0.45))
-            : null,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12.5, color: fgColor),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: fgColor,
-            ),
-          ),
-        ],
       ),
     );
   }
