@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Semantic color tokens that automatically adapt between Light and Dark themes.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -37,14 +36,12 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color textMuted;
   final Color primary;
 
-  // Green highlight tokens (active employees with > 5 completed years)
   final Color highlightBg;
   final Color highlightBorder;
   final Color highlightAccent;
   final Color highlightText;
   final Color highlightBadgeBg;
 
-  // Status badges
   final Color activeBg;
   final Color activeText;
   final Color inactiveBg;
@@ -187,11 +184,9 @@ extension AppColorsContext on BuildContext {
   bool get isDarkMode => Theme.of(this).brightness == Brightness.dark;
 }
 
-/// Application themes (Light & Dark Material 3) plus static brand tokens.
 class AppTheme {
   AppTheme._();
 
-  // Brand constants (also used on always-dark gradient hero headers & splash)
   static const Color primary = Color(0xFF1E3A5F);
   static const Color heroMid = Color(0xFF155E63);
   static const Color highlightAccent = Color(0xFF059669);

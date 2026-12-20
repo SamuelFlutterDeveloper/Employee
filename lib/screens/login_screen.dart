@@ -8,8 +8,6 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import 'register_screen.dart';
 
-/// Clean, modern Material 3 sign-in screen supporting System / Light / Dark
-/// themes with high-contrast hero typography directly inside the gradient band.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -79,8 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Full-width gradient hero containing title & subtitle directly
-                // so text is ALWAYS high-contrast regardless of screen height.
+
                 Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
@@ -165,7 +162,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
 
-                // Elevated card overlapping smoothly over the hero curve
                 Transform.translate(
                   offset: const Offset(0, -32),
                   child: Center(

@@ -6,8 +6,6 @@ import '../../services/token_storage.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
 
-/// Handles management authentication lifecycle: startup token check,
-/// register (then redirect to sign in), login, logout, and session expiration.
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({
     required EmployeeApiService apiService,
@@ -206,7 +204,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _tokenStorage.deleteToken();
     } catch (_) {
-      // Ignore secure storage deletion failures.
+
     }
   }
 }

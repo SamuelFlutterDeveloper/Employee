@@ -15,8 +15,6 @@ import '../widgets/user_profile_sheet.dart';
 import 'employee_detail_screen.dart';
 import 'employee_form_screen.dart';
 
-/// Main employee directory dashboard powered by [EmployeeBloc] with full
-/// System / Light / Dark theme support.
 class EmployeeListScreen extends StatefulWidget {
   const EmployeeListScreen({super.key});
 

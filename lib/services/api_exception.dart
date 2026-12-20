@@ -1,5 +1,3 @@
-/// Represents a structured error returned by the Employee Management API or
-/// a network/client failure while communicating with it.
 class ApiException implements Exception {
   const ApiException({
     required this.message,
@@ -18,11 +16,6 @@ class ApiException implements Exception {
   bool get isRateLimited => statusCode == 429;
   bool get isServerMisconfigured => statusCode == 503;
 
-  /// Builds an [ApiException] from a parsed JSON error response body.
-  ///
-  /// Supports both:
-  /// - `{ "error": { "message": "...", "details": { ... } | null } }`
-  /// - `{ "success": false, "message": "...", "errors": { ... } }`
   factory ApiException.fromResponseBody({
     required int statusCode,
     Map<String, dynamic>? json,

@@ -10,11 +10,6 @@ import '../models/employee.dart';
 import '../services/api_exception.dart';
 import '../services/employee_api_service.dart';
 
-/// Form screen used for both creating (`POST /api/employees`) and editing
-/// (`PATCH /api/employees/{id}`) employee records.
-///
-/// Mirrors all API validation rules client-side and surfaces server-side `422`
-/// field-level errors and `409` email conflicts cleanly beneath each field.
 class EmployeeFormScreen extends StatefulWidget {
   const EmployeeFormScreen({
     super.key,

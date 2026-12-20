@@ -7,9 +7,6 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../models/auth_user.dart';
 
-/// Modal bottom sheet showing the authenticated management profile from
-/// `GET /api/management/profile`, a System/Light/Dark theme switcher, and a
-/// local sign-out action.
 class UserProfileSheet extends StatelessWidget {
   const UserProfileSheet({
     super.key,
@@ -119,7 +116,6 @@ class UserProfileSheet extends StatelessWidget {
             ),
             const SizedBox(height: 22),
 
-            // Appearance selector (System / Light / Dark)
             Align(
               alignment: Alignment.centerLeft,
               child: Text(

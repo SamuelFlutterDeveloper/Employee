@@ -3,13 +3,11 @@ import 'package:equatable/equatable.dart';
 import '../../models/auth_user.dart';
 
 enum AuthStatus {
-  /// Checking stored token on startup.
+
   unknown,
 
-  /// Authenticated with a valid management JWT token and loaded profile.
   authenticated,
 
-  /// Signed out or token missing/expired.
   unauthenticated,
 }
 
@@ -29,10 +27,8 @@ class AuthState extends Equatable {
   final bool isSubmitting;
   final String? errorMessage;
 
-  /// One-time confirmation message (e.g. after creating a management account).
   final String? successMessage;
 
-  /// Username created during registration so LoginScreen can pre-fill it.
   final String? registeredUsername;
   final Map<String, String> fieldErrors;
 

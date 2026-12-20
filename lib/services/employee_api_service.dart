@@ -9,11 +9,6 @@ import '../models/employee.dart';
 import 'api_exception.dart';
 import 'api_logging_interceptor.dart';
 
-/// REST client for the Management & Employee CRM API built with [Dio].
-///
-/// Only `/api/management/register` and `/api/management/login` are public.
-/// All `/api/management/profile` and `/api/employees` requests pass
-/// `Authorization: Bearer <token>`.
 class EmployeeApiService {
   EmployeeApiService({
     required ApiConfig config,
@@ -57,13 +52,6 @@ class EmployeeApiService {
     _accessToken = null;
   }
 
-  // ---------------------------------------------------------------------------
-  // Public endpoints (NO Bearer token)
-  // ---------------------------------------------------------------------------
-
-  /// Calls `POST /api/management/register` (no Bearer token).
-  ///
-  /// Does not issue a token; user logs in via [login] afterward.
   Future<RegisterResult> register({
     required String username,
     required String email,
@@ -99,10 +87,6 @@ class EmployeeApiService {
     }
   }
 
-  /// Calls `POST /api/management/login` (no Bearer token).
-  ///
-  /// On success, saves the returned JWT token in memory and returns the full
-  /// [AuthSession].
   Future<AuthSession> login({
     required String username,
     required String password,
@@ -135,12 +119,6 @@ class EmployeeApiService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Protected management endpoint (Bearer token required)
-  // ---------------------------------------------------------------------------
-
-  /// Calls `GET /api/management/profile` to validate the saved token and fetch
-  /// the authenticated management account profile.
   Future<AuthUser> getCurrentUser() async {
     try {
       final response = await _dio.get<dynamic>(
@@ -162,17 +140,10 @@ class EmployeeApiService {
     }
   }
 
-  /// Clears the local in-memory JWT token.
   Future<void> logout() async {
     clearAccessToken();
   }
 
-  // ---------------------------------------------------------------------------
-  // Employee CRUD endpoints (Bearer token required)
-  // ---------------------------------------------------------------------------
-
-  /// Calls `GET /api/employees` with optional pagination, search, and status
-  /// filters.
   Future<EmployeeListResponse> getEmployees({
     int page = 1,
     int pageSize = 20,
@@ -209,7 +180,6 @@ class EmployeeApiService {
     }
   }
 
-  /// Calls `GET /api/employees/{id}`.
   Future<Employee> getEmployeeById(String id) async {
     try {
       final response = await _dio.get<dynamic>(
@@ -222,7 +192,6 @@ class EmployeeApiService {
     }
   }
 
-  /// Calls `POST /api/employees` and returns the created [Employee].
   Future<Employee> createEmployee(EmployeePayload payload) async {
     try {
       final response = await _dio.post<dynamic>(
@@ -236,8 +205,6 @@ class EmployeeApiService {
     }
   }
 
-  /// Calls `PUT /api/employees/{id}` with the employee payload and returns the
-  /// updated [Employee] including recalculated derived fields.
   Future<Employee> updateEmployee(String id, EmployeePayload payload) async {
     try {
       final response = await _dio.put<dynamic>(
@@ -251,7 +218,6 @@ class EmployeeApiService {
     }
   }
 
-  /// Calls `DELETE /api/employees/{id}`.
   Future<void> deleteEmployee(String id) async {
     try {
       await _dio.delete<dynamic>('/api/employees/$id', options: _authOptions());

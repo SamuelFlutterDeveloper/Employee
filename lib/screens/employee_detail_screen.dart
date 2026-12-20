@@ -11,8 +11,6 @@ import '../services/api_exception.dart';
 import '../services/employee_api_service.dart';
 import 'employee_form_screen.dart';
 
-/// Displays complete details for a single employee with live status toggle,
-/// edit, and delete actions.
 class EmployeeDetailScreen extends StatefulWidget {
   const EmployeeDetailScreen({super.key, required this.employee});
 
@@ -43,56 +41,11 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
         setState(() => _employee = fresh);
       }
     } catch (_) {
-      // Keep showing the passed-in record if background refresh fails.
+
     } finally {
       if (mounted) {
         setState(() => _isRefreshing = false);
       }
-    }
-  }
-
-  Future<void> _toggleStatus() async {
-    setState(() => _isUpdating = true);
-    try {
-      final apiService = context.read<EmployeeApiService>();
-      final bloc = context.read<EmployeeBloc>();
-      final messenger = ScaffoldMessenger.of(context);
-      final navigator = Navigator.of(context);
-      final nextStatus = _employee.isActive
-          ? EmployeeStatus.inactive
-          : EmployeeStatus.active;
-      final updated = await apiService.updateEmployee(
-        _employee.id,
-        _employee.toPayload(statusOverride: nextStatus),
-      );
-      if (!mounted) return;
-      bloc.add(EmployeeUpdatedLocally(updated));
-      navigator.popUntil((route) => route.isFirst);
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              updated.isActive
-                  ? '${updated.name} marked as Active.'
-                  : '${updated.name} marked as Inactive.',
-            ),
-            backgroundColor: AppTheme.highlightAccent,
-          ),
-        );
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      if (e.isUnauthorized) {
-        context.read<AuthBloc>().add(AuthSessionExpired(e.message));
-        Navigator.of(context).popUntil((route) => route.isFirst);
-        return;
-      }
-      setState(() => _isUpdating = false);
-      _showSnack(e.message, isError: true);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isUpdating = false);
-      _showSnack(e.toString(), isError: true);
     }
   }
 
@@ -222,7 +175,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Hero header card — highlighted in green when active + > 5 years
+
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
@@ -352,7 +305,6 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Details card
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -405,29 +357,9 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Actions
           Row(
             children: [
-              // Expanded(
-              //   child: OutlinedButton.icon(
-              //     onPressed: _isUpdating ? null : _toggleStatus,
-              //     icon: _isUpdating
-              //         ? const SizedBox(
-              //             width: 16,
-              //             height: 16,
-              //             child: CircularProgressIndicator(strokeWidth: 2),
-              //           )
-              //         : Icon(
-              //             _employee.isActive
-              //                 ? Icons.person_off_outlined
-              //                 : Icons.person_outline_rounded,
-              //             size: 18,
-              //           ),
-              //     label: Text(
-              //       _employee.isActive ? 'Set Inactive' : 'Set Active',
-              //     ),
-              //   ),
-              // ),
+
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _isUpdating ? null : _openEdit,

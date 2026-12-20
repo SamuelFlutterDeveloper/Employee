@@ -3,12 +3,6 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-/// Dio interceptor that logs every API request URL, headers, payload,
-/// response status/headers/body, and errors in debug builds.
-///
-/// Note: Debug logs include the raw request payload and `Authorization` header
-/// for local troubleshooting. Do not share screenshots of console logs
-/// containing real passwords or tokens.
 class ApiLoggingInterceptor extends Interceptor {
   ApiLoggingInterceptor({
     this.enabled = kDebugMode,

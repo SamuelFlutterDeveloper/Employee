@@ -1,7 +1,5 @@
 import 'package:equatable/equatable.dart';
 
-/// Authenticated management account returned by `/api/management/register`,
-/// `/api/management/login`, and `/api/management/profile`.
 class AuthUser extends Equatable {
   const AuthUser({
     required this.id,
@@ -15,10 +13,8 @@ class AuthUser extends Equatable {
   final String email;
   final bool isActive;
 
-  /// Friendly display label for greetings and headers.
   String get displayName => username;
 
-  /// Up to two uppercase initials for the profile avatar badge.
   String get initials {
     final clean = username.trim();
     if (clean.isEmpty) return '?';
@@ -47,7 +43,6 @@ class AuthUser extends Equatable {
   List<Object?> get props => [id, username, email, isActive];
 }
 
-/// Response payload returned by `POST /api/management/login`.
 class AuthSession extends Equatable {
   const AuthSession({
     required this.token,
@@ -80,7 +75,6 @@ class AuthSession extends Equatable {
   List<Object?> get props => [token, user, message];
 }
 
-/// Response payload returned by `POST /api/management/register`.
 class RegisterResult extends Equatable {
   const RegisterResult({
     required this.user,

@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
 
-/// Supported employment statuses defined by the Employee Management API.
 enum EmployeeStatus {
   active('active', 'Active'),
   inactive('inactive', 'Inactive');
@@ -17,8 +16,6 @@ enum EmployeeStatus {
   }
 }
 
-/// Normalizes date strings returned by the API (such as
-/// `"2018-03-12T00:00:00.000Z"`) into `"YYYY-MM-DD"`.
 String normalizeEmploymentDate(String? raw) {
   final trimmed = (raw ?? '').trim();
   if (trimmed.isEmpty) return '';
@@ -36,7 +33,6 @@ String normalizeEmploymentDate(String? raw) {
   return trimmed;
 }
 
-/// Read-only employee model returned by the Employee Management API.
 class Employee extends Equatable {
   const Employee({
     required this.id,
@@ -51,32 +47,25 @@ class Employee extends Equatable {
     required this.activeAndExperienced,
   });
 
-  /// Database identifier (supports string IDs such as `"6b274686355afd8916deeae4"`).
   final String id;
   final String name;
   final String email;
   final String position;
   final String department;
 
-  /// Normalized calendar date formatted as `YYYY-MM-DD`.
   final String employmentDate;
   final EmployeeStatus status;
 
-  /// Server-derived completed calendar years of service.
   final int yearsOfService;
 
-  /// Server-derived highlight flag (`true` only when active and > 5 years).
   final bool highlightEligible;
 
-  /// Server-derived flag matching active employees with > 5 completed years.
   final bool activeAndExperienced;
 
   bool get isActive => status == EmployeeStatus.active;
 
-  /// Whether this employee should be highlighted in green in the UI.
   bool get shouldHighlight => highlightEligible || activeAndExperienced;
 
-  /// Up to two uppercase initials for the circular avatar badge.
   String get initials {
     final parts = name
         .trim()
@@ -90,14 +79,12 @@ class Employee extends Equatable {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  /// Human-readable tenure label, e.g. `"8 yrs"`, `"1 yr"`, `"< 1 yr"`.
   String get tenureLabel {
     if (yearsOfService <= 0) return '< 1 yr';
     if (yearsOfService == 1) return '1 yr';
     return '$yearsOfService yrs';
   }
 
-  /// Converts this employee into an [EmployeePayload] (used for full updates).
   EmployeePayload toPayload({EmployeeStatus? statusOverride}) {
     return EmployeePayload(
       name: name,
@@ -179,10 +166,6 @@ class Employee extends Equatable {
       ];
 }
 
-/// Editable fields sent when creating or updating an employee.
-///
-/// Derived fields (`id`, `years_of_service`, `highlight_eligible`,
-/// `active_and_experienced`) are intentionally excluded.
 class EmployeePayload {
   const EmployeePayload({
     required this.name,
@@ -216,7 +199,6 @@ class EmployeePayload {
   Map<String, dynamic> toUpdateJson() => toRequestJson();
 }
 
-/// Pagination/count metadata returned by `GET /api/employees`.
 class PaginationMeta extends Equatable {
   const PaginationMeta({
     required this.page,
@@ -255,10 +237,6 @@ class PaginationMeta extends Equatable {
   List<Object?> get props => [page, pageSize, total, totalPages];
 }
 
-/// Envelope returned by `GET /api/employees`.
-///
-/// Supports the `{ "success": true, "count": 1, "employees": [...] }` contract
-/// as well as `{ "data": [...], "meta": { ... } }`.
 class EmployeeListResponse {
   const EmployeeListResponse({
     required this.employees,

@@ -3,11 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import '../models/employee.dart';
 
-/// Modern CRM employee card supporting both Light and Dark themes.
-///
-/// Active employees with more than 5 completed years (`employee.shouldHighlight`)
-/// stand out in emerald green with a tinted card surface, green border, left
-/// accent strip, gradient avatar, and a crisp `5+ yrs` verified badge.
 class EmployeeCard extends StatelessWidget {
   const EmployeeCard({
     super.key,
@@ -81,7 +76,7 @@ class EmployeeCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Top row: Avatar + Name/Role + Status + Chevron
+
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
@@ -210,7 +205,6 @@ class EmployeeCard extends StatelessWidget {
                             ),
                           ),
 
-                          // Bottom footer: Email + Tenure pill
                           Row(
                             children: [
                               Icon(

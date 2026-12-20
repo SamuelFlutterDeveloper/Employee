@@ -3,7 +3,6 @@ import 'package:equatable/equatable.dart';
 import '../models/employee.dart';
 import '../services/api_exception.dart';
 
-/// Filter options shown above the employee directory list.
 enum EmployeeFilter {
   all('All'),
   active('Active'),
@@ -14,7 +13,6 @@ enum EmployeeFilter {
   final String label;
 }
 
-/// High-level fetch status for the employee directory.
 enum EmployeeLoadStatus {
   initial,
   loading,
@@ -56,7 +54,6 @@ class EmployeeState extends Equatable {
       employees.where((e) => e.shouldHighlight).length;
   int get activeLoadedCount => employees.where((e) => e.isActive).length;
 
-  /// Employees displayed after applying search, status, and `5+ yrs` filters.
   List<Employee> get visibleEmployees {
     final trimmedQuery = searchQuery.trim().toLowerCase();
     return employees.where((employee) {

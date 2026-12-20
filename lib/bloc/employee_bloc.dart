@@ -8,7 +8,6 @@ import '../services/employee_api_service.dart';
 import 'employee_event.dart';
 import 'employee_state.dart';
 
-/// Manages the Employee Management directory state using `flutter_bloc`.
 class EmployeeBloc extends Bloc<EmployeeEvent, EmployeeState> {
   EmployeeBloc({
     required EmployeeApiService apiService,

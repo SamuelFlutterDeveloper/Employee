@@ -7,9 +7,6 @@ import '../bloc/auth/auth_state.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_cubit.dart';
 
-/// Clean, modern Material 3 registration screen matching
-/// `POST /api/management/register`, with guaranteed high-contrast hero text
-/// and full System / Light / Dark theme support.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -113,7 +110,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Full-width gradient hero containing title & subtitle directly
+
                 Container(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
@@ -252,7 +249,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
 
-                // Elevated card overlapping smoothly over hero curve
                 Transform.translate(
                   offset: const Offset(0, -32),
                   child: Center(

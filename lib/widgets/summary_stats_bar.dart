@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// Compact summary row showing total matching employees, active count,
-/// and 5+ years count, styled cleanly for both Light and Dark themes.
 class SummaryStatsBar extends StatelessWidget {
   const SummaryStatsBar({
     super.key,

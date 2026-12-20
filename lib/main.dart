@@ -28,13 +28,10 @@ class EmployeeManagementApp extends StatefulWidget {
     this.splashDuration = const Duration(milliseconds: 1600),
   });
 
-  /// Optional injected [EmployeeApiService] for testing.
   final EmployeeApiService? apiService;
 
-  /// Optional injected [TokenStorage] for testing.
   final TokenStorage? tokenStorage;
 
-  /// Duration of the launch splash screen animation.
   final Duration splashDuration;
 
   @override
@@ -96,9 +93,6 @@ class _EmployeeManagementAppState extends State<EmployeeManagementApp> {
   }
 }
 
-/// Coordinates the animated [SplashScreen] with [AuthBloc]'s token check and
-/// smoothly transitions to either the dashboard or the login screen once both
-/// complete.
 class _AuthGate extends StatefulWidget {
   const _AuthGate({required this.splashDuration});
 

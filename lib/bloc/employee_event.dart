@@ -10,12 +10,10 @@ sealed class EmployeeEvent extends Equatable {
   List<Object?> get props => const [];
 }
 
-/// Dispatched on startup to load the first page of employees.
 final class EmployeesStarted extends EmployeeEvent {
   const EmployeesStarted();
 }
 
-/// Dispatched to reload the first page of employees.
 final class EmployeesRefreshed extends EmployeeEvent {
   const EmployeesRefreshed({this.showLoader = false});
 
@@ -25,12 +23,10 @@ final class EmployeesRefreshed extends EmployeeEvent {
   List<Object?> get props => [showLoader];
 }
 
-/// Dispatched when the user taps "Load more employees".
 final class EmployeesLoadMoreRequested extends EmployeeEvent {
   const EmployeesLoadMoreRequested();
 }
 
-/// Dispatched whenever the search field text changes (debounced in the BLoC).
 final class EmployeesSearchChanged extends EmployeeEvent {
   const EmployeesSearchChanged(this.query);
 
@@ -40,7 +36,6 @@ final class EmployeesSearchChanged extends EmployeeEvent {
   List<Object?> get props => [query];
 }
 
-/// Internal event dispatched by the debounce timer to execute the search call.
 final class EmployeesSearchSubmitted extends EmployeeEvent {
   const EmployeesSearchSubmitted(this.query);
 
@@ -50,13 +45,10 @@ final class EmployeesSearchSubmitted extends EmployeeEvent {
   List<Object?> get props => [query];
 }
 
-/// Dispatched when the user clears the search bar.
 final class EmployeesSearchCleared extends EmployeeEvent {
   const EmployeesSearchCleared();
 }
 
-/// Dispatched when the user selects a filter chip (`All`, `Active`, `Inactive`,
-/// or `5+ yrs`).
 final class EmployeesFilterChanged extends EmployeeEvent {
   const EmployeesFilterChanged(this.filter);
 
@@ -66,7 +58,6 @@ final class EmployeesFilterChanged extends EmployeeEvent {
   List<Object?> get props => [filter];
 }
 
-/// Dispatched after a detail/edit screen updates an employee on the server.
 final class EmployeeUpdatedLocally extends EmployeeEvent {
   const EmployeeUpdatedLocally(this.employee);
 
@@ -76,7 +67,6 @@ final class EmployeeUpdatedLocally extends EmployeeEvent {
   List<Object?> get props => [employee];
 }
 
-/// Dispatched after a detail screen deletes an employee on the server.
 final class EmployeeDeletedLocally extends EmployeeEvent {
   const EmployeeDeletedLocally(this.employeeId);
 

@@ -2,12 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 
-/// Polished animated splash screen displayed on app launch while `AuthBloc`
-/// checks whether a Sanctum token is saved and valid.
-///
-/// Calls [onAnimationComplete] once the entrance animation finishes so the
-/// caller can smoothly transition to either the dashboard or the login screen
-/// without flashing on fast token checks.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
@@ -130,7 +124,7 @@ class _SplashScreenState extends State<SplashScreen>
         ),
         child: Stack(
           children: [
-            // Soft decorative background circles
+
             Positioned(
               top: -70,
               right: -60,
@@ -156,7 +150,6 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
 
-            // Animated center brand block
             SafeArea(
               child: Center(
                 child: Padding(
@@ -263,7 +256,6 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
 
-            // Animated bottom progress bar and session check status
             Positioned(
               left: 0,
               right: 0,
